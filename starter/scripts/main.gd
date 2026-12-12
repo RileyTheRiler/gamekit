@@ -11,6 +11,8 @@ var story := Runner.new()
 var hero: Node3D
 var anim: AnimationPlayer
 var cam: Camera3D
+const DialogueBox := preload("res://addons/gamekit/ui/dialogue_box.gd")
+var dialogue := DialogueBox.new()
 var text: Label
 var choices: Array = []
 
@@ -39,11 +41,13 @@ func _ready() -> void:
 	cam.look_at(Vector3.ZERO)
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	text = Label.new()
-	text.position = Vector2(24, 24)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	text.size = Vector2(700, 300)
-	ui.add_child(text)
+	ui.add_child(dialogue)
+	dialogue.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	dialogue.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	dialogue.offset_left = 24
+	dialogue.offset_right = -24
+	dialogue.offset_bottom = -20
+	DialogueBox.fade_in(dialogue, 0.3)
 	story.state_inputs = PackedStringArray(["hour", "mood", "items", "shown"])
 	story.load_story("res://data/story.json")
 	story.st = {"hour": 6, "mood": "calm", "items": ["map", "key"], "shown": [], "flags": {}, "transcript": []}
@@ -54,18 +58,25 @@ func show_node(id: String) -> void:
 	var n: Dictionary = story.nodes[id]
 	var lines: Array = story.paras(n.get("text"))
 	choices = story.build_choices(n) if n.has("choices") else []
-	for i in choices.size():
-		lines.append("%d. %s" % [i + 1, choices[i].t])
+	dialogue.clear_actions()
+	text = Label.new()
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.text = "\n".join(PackedStringArray(lines))
+	dialogue.actions.add_child(text)
+	for i in choices.size():
+		dialogue.numbered(i, choices[i].t, choose.bind(i))
+
+
+func choose(index: int) -> void:
+	var c: Dictionary = choices[index]
+	story.run_fx(c.item.get("fx"), c.it)
+	show_node(story.value(c.item.next, c.it))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode >= KEY_1 and event.keycode <= KEY_9:
-		var i: int = event.keycode - KEY_1
-		if i < choices.size():
-			var c: Dictionary = choices[i]
-			story.run_fx(c.item.get("fx"), c.it)
-			show_node(story.value(c.item.next, c.it))
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_9 and dialogue.activate(event.keycode - KEY_1):
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var from := cam.project_ray_origin(event.position)
 		var dir := cam.project_ray_normal(event.position)
