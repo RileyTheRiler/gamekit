@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path <project> -s res://addons/gamekit/tests/story_runner_test.gd
 
 const Runner := preload("res://addons/gamekit/story/story_runner.gd")
+const StoryWalk := preload("res://addons/gamekit/testing/story_walk.gd")
 
 
 func _init() -> void:
@@ -19,6 +20,10 @@ func _init() -> void:
 	r.run_fx(choices[0].item.fx)
 	_eq(fails, "after effects", r.paras(door.text), ["Back again, traveller. It is hour 7.", "The keeper nods."])
 	_eq(fails, "lamp", r.paras(r.nodes.lamp.text), ["The lamp burns steady.", "You showed: key."])
+	var report := StoryWalk.run(_runner, func(_seed): return {"hour": 6, "mood": "wild", "items": ["map"], "shown": [], "flags": {}, "transcript": []}, 200, Callable(), "door")
+	_eq(fails, "walk unreached", report.unreached, [])
+	_eq(fails, "walk endings", report.endings.keys(), ["home"])
+	_eq(fails, "walk errors", report.errors + report.stuck, [])
 	if not ok or not r.errors.is_empty():
 		fails.append("runner errors: " + str(r.errors))
 	print("PASS story_runner" if fails.is_empty() else "FAIL story_runner\n" + "\n".join(PackedStringArray(fails)))
@@ -28,3 +33,10 @@ func _init() -> void:
 func _eq(fails: Array, what: String, got, want) -> void:
 	if got != want:
 		fails.append("%s: got %s, want %s" % [what, got, want])
+
+
+func _runner():
+	var r := Runner.new()
+	r.state_inputs = PackedStringArray(["hour", "mood", "items", "shown"])
+	r.load_story("res://addons/gamekit/story/example_story.json")
+	return r
