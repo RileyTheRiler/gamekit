@@ -253,3 +253,73 @@ func build_choices(n: Dictionary) -> Array:
 		elif not item.has("if") or truthy(ev(item["if"])):
 			out.append({"item": item, "it": null, "t": text_one(item.t)})
 	return out
+
+
+# ---------- flow ----------
+
+## Enters a node and returns its view: {id, scene, paras, kind, ...}. kind is "ending",
+## "choices", or whatever the game's _view_kind sets. The transcript gets the scene title,
+## the paragraphs, and an [ENDING: name] line for endings.
+##
+## Game hooks, in call order: _redirect(id) may send the player elsewhere (return "" to stay);
+## _entering(n) runs before the node's "with" and "enter" effects; _view_open(n, v) adds keys
+## to the view; _view_body(n, v) adds lines after the paragraphs; _view_kind(n, v) handles a
+## node without choices; _choice_view(c) shapes one choice for the view.
+func enter(id: String) -> Dictionary:
+	var to := _redirect(id)
+	if to != "" and to != id:
+		return enter(to)
+	var n: Dictionary = nodes[id]
+	st.node = id
+	_entering(n)
+	if n.has("with"):
+		st["with"] = n["with"].duplicate()
+	run_fx(n.get("enter"))
+	var v := {"id": id, "scene": null, "paras": [], "kind": null}
+	if n.has("scene"):
+		v.scene = render(n.scene)
+	_view_open(n, v)
+	if v.scene:
+		log_line("\n== " + v.scene + " ==")
+	if n.get("ending", false):
+		st.ending = id
+		v.kind = "ending"
+		v.name = n.name
+		v.paras = paras(n.text)
+		var g = n.get("growth")
+		v.growth = (render(g) if g is String else text_one(g)) if g != null else ""
+		for p in v.paras:
+			log_line(p)
+		log_line("[ENDING: " + n.name + "]")
+		st.view = v
+		return v
+	v.paras = paras(n.text)
+	for p in v.paras:
+		log_line(p)
+	_view_body(n, v)
+	if n.has("choices"):
+		v.kind = "choices"
+		v.choices = build_choices(n).map(_choice_view)
+	else:
+		_view_kind(n, v)
+	st.view = v
+	return v
+
+
+## Picks choice i of the current node: logs it, runs its effects and reply, enters its next node.
+func choose(s: Dictionary, i: int) -> Dictionary:
+	st = s
+	var c: Dictionary = build_choices(nodes[st.node])[i]
+	log_line("> " + c.t)
+	run_fx(c.item.get("fx"), c.it)
+	for p in paras(c.item.get("reply", []), c.it):
+		log_line(p)
+	return enter(value(c.item.next, c.it))
+
+
+func _redirect(_id: String) -> String: return ""
+func _entering(_n: Dictionary) -> void: pass
+func _view_open(_n: Dictionary, _v: Dictionary) -> void: pass
+func _view_body(_n: Dictionary, _v: Dictionary) -> void: pass
+func _view_kind(_n: Dictionary, _v: Dictionary) -> void: pass
+func _choice_view(c: Dictionary) -> Dictionary: return {"t": c.t}
