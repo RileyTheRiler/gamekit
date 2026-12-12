@@ -6,7 +6,8 @@ built on the kit: https://github.com/RileyTheRiler/common-dream-3d (local copy:
 C:\Users\riley\Documents\common-dream-3d).
 
 ## Start a new game
-1. From Common Dream's repo run `sh tools/kit/new_game.sh <new folder>`. It copies the starter
+1. Run `sh new_game.sh <new folder>` in the gamekit repo (https://github.com/RileyTheRiler/gamekit,
+   private), or `sh tools/kit/new_game.sh <new folder>` in Common Dream's repo. It copies the starter
    project (`starter/`) and this kit into `<new folder>/addons/gamekit`. The starter opens in
    Godot 4.8 to a floor, a walking stand-in (WASD or click) and a story box (number keys).
 2. Put game content outside `addons/`: story data in `data/`, scripts in `scripts/`, art in `assets/`.
