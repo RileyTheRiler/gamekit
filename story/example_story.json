@@ -1,0 +1,15 @@
+{
+  "macros": {"greeting": {"expr": "pick(has('metKeeper'), 'Back again', 'Hello')"}},
+  "tables": {"moods": {"calm": "The lamp burns steady.", "wild": "The lamp gutters."}},
+  "effect_macros": {"meet": [["flag", "metKeeper"], ["add", "hour", 1]]},
+  "nodes": {
+    "door": {
+      "text": ["{{m('greeting')}}, traveller. It is hour {{hour}}.", {"if": "has('metKeeper')", "t": "The keeper nods.", "else": "A keeper looks up."}],
+      "choices": [
+        {"t": "Say hello.", "fx": [["do", "meet"]], "next": "lamp"},
+        {"foreach": "items", "t": "Show the {{it}}.", "fx": [["push", "shown", {"expr": "it"}]], "next": "lamp"}
+      ]
+    },
+    "lamp": {"text": [{"expr": "table('moods', mood)"}, {"parts": [{"if": "shown.size() > 0", "t": "You showed: {{join(shown, ', ')}}."}], "prefix": "", "sep": " "}]}
+  }
+}

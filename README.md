@@ -1,0 +1,17 @@
+# gamekit
+
+The reusable layer under Common Dream: systems any of Riley's Godot games can start from.
+Nothing in this folder names a Common Dream character, place or rule. Game content lives
+outside `addons/` and uses the kit.
+
+| Folder | What it holds | Status |
+| --- | --- | --- |
+| `story/` | `story_runner.gd` (story file, expressions, templates, effects, choices; see story/README.md), Mulberry32 seeded random numbers | moved |
+| `starter/` | Minimal starter project; `tools/kit/new_game.sh` copies it and the kit into a new folder | new |
+| `tests/` | `story_runner_test.gd`, the kit's own check on `story/example_story.json` | new |
+| `staging/` | Pose modifiers on Mixamo-style rigs: `reach.gd` (two-bone IK to a point), `kneel_pose.gd`, `hold_prop.gd`; `set_builder.gd` (box, post, rod, round piece, light, cached materials); `walk_area.gd` (walkable floor, grid path around blocks, walk or WASD with walk/idle clips) | moved |
+
+Planned moves, each kept only if the 27,000-run replay and the windowed checks still pass:
+node flow (entering a node, endings, transcript), the dialogue box and
+portraits, location staging (walk-to, approach, talk camera, fades), the
+character pipeline in `tools/`, and the test harness. See `docs/foundation.md`.
