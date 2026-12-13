@@ -14,7 +14,6 @@ var cam: Camera3D
 const DialogueBox := preload("res://addons/gamekit/ui/dialogue_box.gd")
 var dialogue := DialogueBox.new()
 var text: Label
-var choices: Array = []
 
 
 func _ready() -> void:
@@ -51,26 +50,22 @@ func _ready() -> void:
 	story.state_inputs = PackedStringArray(["hour", "mood", "items", "shown"])
 	story.load_story("res://data/story.json")
 	story.st = {"hour": 6, "mood": "calm", "items": ["map", "key"], "shown": [], "flags": {}, "transcript": []}
-	show_node("door")
+	show_view(story.enter("door"))
 
 
-func show_node(id: String) -> void:
-	var n: Dictionary = story.nodes[id]
-	var lines: Array = story.paras(n.get("text"))
-	choices = story.build_choices(n) if n.has("choices") else []
+## Shows a view from story.enter or story.choose: its text, then numbered choices (none at an ending).
+func show_view(v: Dictionary) -> void:
 	dialogue.clear_actions()
 	text = Label.new()
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.text = "\n".join(PackedStringArray(lines))
+	text.text = "\n".join(PackedStringArray(v.get("paras", [])))
 	dialogue.actions.add_child(text)
-	for i in choices.size():
-		dialogue.numbered(i, choices[i].t, choose.bind(i))
+	for i in v.get("choices", []).size():
+		dialogue.numbered(i, v.choices[i].t, choose.bind(i))
 
 
 func choose(index: int) -> void:
-	var c: Dictionary = choices[index]
-	story.run_fx(c.item.get("fx"), c.it)
-	show_node(story.value(c.item.next, c.it))
+	show_view(story.choose(story.st, index))
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Make a new Godot game folder from this kit's starter.
-# Usage (from the gamekit repo): sh new_game.sh /c/Users/riley/Documents/my-new-game
+# Usage (from the gamekit repo): sh new_game.sh ../my-new-game
 set -e
 dest="$1"
 [ -n "$dest" ] || { echo "usage: new_game.sh DEST"; exit 1; }

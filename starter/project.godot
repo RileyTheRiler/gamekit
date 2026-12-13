@@ -1,4 +1,4 @@
-; Starter project for a new game on gamekit. tools/new_game.sh copies this folder and the kit.
+; Starter project for a new game on gamekit. new_game.sh copies this folder and the kit.
 config_version=5
 
 [application]

@@ -1,5 +1,5 @@
 extends RefCounted
-## Mulberry32, bit-for-bit the same as the JavaScript version in tools/baseline/harness.js.
+## Mulberry32, bit-for-bit the same as the common JavaScript mulberry32 (Math.imul version).
 ## Seeded runs in Godot and in the browser draw the same numbers in the same order.
 
 const MASK := 0xFFFFFFFF
