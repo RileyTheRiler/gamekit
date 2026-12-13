@@ -52,3 +52,13 @@ per visit. `recall` gives the latest place, visit and count, or an empty diction
 to change how A feels about B from −3 to +3. Call it both ways for mutual changes.
 Read `affinity(a,b)` when building activity options. Include `snapshot()` in a save and
 call `restore(data)` with that trusted snapshot on load. A new instance starts empty.
+
+### Durable story saves
+
+Use `preload("res://addons/gamekit/story/save_slot.gd").new("user://campaign.")` once per slot.
+Call `slot.save_text(runner.to_save(extra))` and check the boolean result. Put RNG state,
+social memory snapshots and any pending actions in extra. On startup, `slot.load_text()`
+returns the newest checksum-valid text or an empty string. Select the matching story runner
+before calling `from_save(text)`. Check for a null result. Two generations rotate under
+the supplied path prefix. `slot.recovered` indicates a damaged generation was detected.
+Use a separate prefix for automated tests. The parent directory must already exist.
