@@ -42,3 +42,13 @@ Each option needs a unique string id in its channel. Highest eligible priority w
 then weighted random selection avoids an immediate repeat when possible. Pass only
 currently feasible actions. The caller executes the returned dictionary, or waits
 on an empty result. Extra fields can hold routes, animation names or lines.
+
+### Social memory
+
+Create one `staging/social_memory.gd` instance per campaign and call `enter(place_id)` once
+per visit. Use stable IDs for people and events. `remember(person, event)` returns true once
+per visit. `recall` gives the latest place, visit and count, or an empty dictionary.
+`earlier` checks whether the latest occurrence predates this visit. Use `adjust(a,b,delta)`
+to change how A feels about B from −3 to +3. Call it both ways for mutual changes.
+Read `affinity(a,b)` when building activity options. Include `snapshot()` in a save and
+call `restore(data)` with that trusted snapshot on load. A new instance starts empty.
