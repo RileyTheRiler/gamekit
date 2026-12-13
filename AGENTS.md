@@ -22,13 +22,11 @@ C:\Users\riley\Documents\common-dream-3d).
   Riley records a budget.
 - Nothing in `addons/gamekit/` may name a specific game's characters, places or rules.
 - Rigs are Mixamo-style (Hips, Spine, Neck, Head, LeftArm/LeftForeArm/LeftHand ...). The
-  character pipeline in Common Dream's `tools/chars` and `tools/isa` makes rigs with these names.
+  character pipeline in `pipeline/` (see pipeline/README.md) makes rigs with these names.
 - Render movies windowed, never headless.
 
 ## Status (2026-12-12)
 The kit is being split out of Common Dream one module at a time. Present now: the story runner core
 (`story/story_runner.gd`, format in `story/README.md`, check in `tests/story_runner_test.gd`),
-Mulberry32, `testing/story_walk.gd` (seeded coverage runs), and in `staging/` the pose modifiers, `set_builder.gd`, `walk_area.gd` and `camera_moves.gd`. Scene flow (`enter`, `choose`) is in the runner. The dialogue box
-and the UI route runner are still in Common Dream's `godot/scripts/` and move here next
-(order in Common Dream's docs/foundation.md). Until they arrive, copy them from Common Dream and
-keep game-specific names out.
+Mulberry32, `testing/story_walk.gd` (seeded coverage runs), in `staging/` the pose modifiers, `set_builder.gd`, `walk_area.gd` and `camera_moves.gd`, `ui/dialogue_box.gd`, and the character pipeline in `pipeline/` (sheet to rigged glb with `build_character.py`). Scene flow (`enter`, `choose`) is in the runner. Only the UI route
+runner is still in Common Dream; write a small windowed test per game until it arrives.
