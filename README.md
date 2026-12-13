@@ -62,3 +62,14 @@ returns the newest checksum-valid text or an empty string. Select the matching s
 before calling `from_save(text)`. Check for a null result. Two generations rotate under
 the supplied path prefix. `slot.recovered` indicates a damaged generation was detected.
 Use a separate prefix for automated tests. The parent directory must already exist.
+
+### Pause and manual saves
+
+Add `ui/pause_menu.gd` as a child and enable `can_pause` during gameplay. Esc pauses
+the tree. Set `count` for the number of manual slots (default five). Assign `describe`
+a callable taking a slot index and returning a short description or an empty string.
+Index zero is reserved for the autosave. Connect `save_requested(index)`,
+`load_requested(index)` and `title_requested()` to the host. Use one SaveSlot prefix
+per index. The host calls `home(message)` after saving, or `close(false)` after a
+successful load. Set `note.text` to display a failure. Call `open(true)` to browse
+from the title. The menu restores the previous pause state when closed.
