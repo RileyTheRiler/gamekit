@@ -3,6 +3,8 @@ extends CanvasLayer
 signal save_requested(index: int)
 signal load_requested(index: int)
 signal title_requested
+signal journal_closed
+var journal_provider: Callable
 var can_pause := false
 var describe: Callable
 var count := 5
@@ -77,6 +79,8 @@ func close(restore_focus := true):
 		previous_focus.grab_focus()
 
 func back():
+	if page == "journal":
+		journal_closed.emit()
 	if page.begins_with("confirm"):
 		browse(page == "confirm_save")
 	elif from_title or page == "home":
@@ -134,6 +138,8 @@ func home(message := "Esc to resume"):
 	_heading("Paused","home")
 	note.text = message
 	_button("Resume",close).grab_focus()
+	if journal_provider.is_valid():
+		_button("Journal",open_journal)
 	_button("Save Game",browse.bind(true))
 	_button("Load Game",browse.bind(false))
 	_button("Save and Return to Title",func(): title_requested.emit())
@@ -167,3 +173,15 @@ func _select(index: int, write: bool, occupied: bool):
 	else:
 		_button("Load",func(): load_requested.emit(index))
 
+
+func open_journal():
+	_heading("Journal","journal")
+	note.text = "Esc to return to the pause menu"
+	var view := preload("res://addons/gamekit/ui/journal_view.gd").new()
+	rows.add_child(view)
+	view.build(journal_provider.call())
+	var leave := _button("Back",back)
+	leave.focus_next = leave.get_path_to(view.tabs.get_child(0))
+	leave.focus_previous = leave.get_path_to(view.editor)
+	leave.focus_neighbor_top = leave.focus_previous
+	view.tabs.get_child(0).grab_focus()

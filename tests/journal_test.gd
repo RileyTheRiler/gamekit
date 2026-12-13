@@ -1,0 +1,30 @@
+extends SceneTree
+const Journal = preload("res://addons/gamekit/story/journal.gd")
+func _initialize():
+	run.call_deferred()
+func run():
+	var j = Journal.new()
+	j.put("History","a","First","Original")
+	j.annotate("History","a","Private")
+	j.put("History","a","First","Updated")
+	var saved = j.snapshot()
+	j.annotate("History","a","")
+	assert(j.annotation("History","a")=="")
+	j.restore(saved)
+	var menu = preload("res://addons/gamekit/ui/pause_menu.gd").new()
+	root.add_child(menu)
+	menu.journal_provider = func(): return j
+	menu.open()
+	menu.open_journal()
+	var view = menu.rows.get_child(2)
+	assert(view.editor.text=="Private" and view.detail.get_parsed_text().contains("Updated"))
+	view.select_section("My Notes")
+	view.editor.insert_text_at_caret("Test\n[plain]")
+	await process_frame
+	assert(j.annotation("My Notes","general")=="Test\n[plain]")
+	assert(j.annotation("History","a")=="Private")
+	menu.back()
+	assert(menu.page=="home" and paused)
+	menu.close()
+	print("PASS journal, independent annotations, plain text, persistence and navigation")
+	quit()

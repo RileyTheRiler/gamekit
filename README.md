@@ -73,3 +73,14 @@ Index zero is reserved for the autosave. Connect `save_requested(index)`,
 per index. The host calls `home(message)` after saving, or `close(false)` after a
 successful load. Set `note.text` to display a failure. Call `open(true)` to browse
 from the title. The menu restores the previous pause state when closed.
+
+### Journal
+
+Create one `story/journal.gd` per campaign. Call `put(section, stable_key, title, body)`
+for discovered information. Updating the same entry preserves its annotation. Supply
+`pause_menu.journal_provider` with a callable returning the model to enable the Journal
+button. The view shows sections in insertion order and reserves My Notes for the general
+notebook. Notes are plain text, updated in the model while typing. Connect
+`journal_closed` to your checkpoint handler. Include `journal.snapshot()` in each
+save and use `journal.restore(data)` on load. Games can rebuild derived sections from
+known story facts, keeping only notes and discovery records in the save.
