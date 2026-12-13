@@ -19,3 +19,26 @@ outside `addons/` and uses the kit.
 
 Planned moves, each kept only if the 27,000-run replay and the windowed checks still pass:
 the UI route runner (a windowed check that clicks through a game's screens). See Common Dream's `docs/foundation.md`.
+
+### Ambient activity
+
+Use one `staging/activity_picker.gd` instance per simulation. Supply a seed for repeatable tests.
+Advance it with elapsed seconds while active. Set `facts` to a snapshot of game state and
+call `notify_event(key, lifetime_seconds)` for transient stimuli. A successful selection
+consumes its event. Independent channels track their own last choice and cooldowns.
+
+```gdscript
+var picker = preload("res://addons/gamekit/staging/activity_picker.gd").new(42)
+picker.facts = {"open":true}
+picker.advance(0.5)
+picker.notify_event("arrival", 3.0)
+var action = picker.choose("host", [
+    {"id":"greet", "event":"arrival", "when":{"open":true}, "priority":2, "cooldown":8},
+    {"id":"tidy", "weight":2}, {"id":"rest"}
+])
+```
+
+Each option needs a unique string id in its channel. Highest eligible priority wins,
+then weighted random selection avoids an immediate repeat when possible. Pass only
+currently feasible actions. The caller executes the returned dictionary, or waits
+on an empty result. Extra fields can hold routes, animation names or lines.
