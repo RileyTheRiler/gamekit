@@ -81,8 +81,15 @@ with seeds. walk_area_test against the old `walk_area.gd`: FAIL as expected.
   method with one of those names overrides the kit's (Night Eleven v0.4 on GitHub uses none).
 - `walk_area.region` now defaults to empty (cover `limits`). A game that relied on the old default
   grid gets the same paths inside it and working paths outside it.
-- Not verified: the 27,000-run Night Eleven replay with this runner. It must pass on Tardis before
-  this version is copied into Common Dream.
+- On Tardis, Godot 4.8 matched 27,000/27,000 Night Eleven v0.5 runs at 2f47064 with zero engine errors.
+
+### Tardis follow-up (December 12, Mountain Time)
+- Fixed false success in tests/run_all.sh. Simulated import exit 19 and boot exit 17 each
+  produced status 0 before the fix and status 1 afterward. Tests reject script errors
+  and explicit FAIL lines while allowing expected diagnostics from invalid inputs.
+- Shell syntax passed. The real fresh starter passed cast, dialogue box, story_runner,
+  walk_area and 120 frames of boot. No runtime code changed in this follow-up.
+- Corrected AGENTS.md to identify this repository as the master.
 
 ### Decisions made without creative direction
 - The cast is opt-in and experimental; Night Eleven is not migrated to it (no demonstrated need yet).
@@ -90,9 +97,7 @@ with seeds. walk_area_test against the old `walk_area.gd`: FAIL as expected.
 - `IsaRig` left as is (see defect 6).
 
 ### Coordination notes
-- Builder on Tardis: before syncing the kit from Common Dream to this repo, merge this version into
-  Common Dream's copy instead, then run the 27k replay and `tests/run_all.sh`. Recommended: make this
-  repo the kit's source of truth and copy it into games, as AGENTS.md step 2 already says for games.
+GameKit is the master. Tardis had no unported local kit changes. Never sync a game's copy back here.
 
 ### Next task
 Pipeline output check: a headless Godot script that loads a character `.glb` and reports Mixamo bone
