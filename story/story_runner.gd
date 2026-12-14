@@ -74,7 +74,12 @@ func truthy(v) -> bool:
 func has(k: String) -> bool: return truthy(st.flags.get(k))
 func has_flag(k: String) -> bool: return st.flags.has(k)
 func flag(k: String): return st.flags.get(k)
-func table(name: String, key) -> String: return str(data.tables[name].get(key, "")) if data.has("tables") and data.tables.has(name) else str(data[name].get(key, ""))
+func table(name: String, key) -> String:
+	var t = data.get("tables", {}).get(name, data.get(name))
+	if not t is Dictionary:
+		_fail("unknown table " + name)
+		return ""
+	return str(t.get(key, ""))
 func keys(name: String) -> Array: return (data[name] as Dictionary).keys()
 func pick(c, a, b): return a if truthy(c) else b
 func join(arr: Array, sep: String) -> String: return sep.join(PackedStringArray(arr.map(func(x): return str(x))))
@@ -213,16 +218,26 @@ func run_fx(ops, it = null) -> void:
 		match op[0]:
 			"flag": st.flags[_arg(op, 1, it)] = _arg(op, 2, it) if op.size() > 2 else true
 			"set": st[op[1]] = _arg(op, 2, it)
-			"add": st[op[1]] += _arg(op, 2, it)
-			"push": st[op[1]].append(_arg(op, 2, it))
-			"push_all": st[op[1]].append_array(_arg(op, 2, it))
-			"floor": st[op[1]] = maxi(st[op[1]], _arg(op, 2, it))
+			"add", "push", "push_all", "floor":
+				if not st.has(op[1]):
+					_fail("effect %s on missing state key '%s' at node %s" % [op[0], op[1], st.get("node")])
+					continue
+				match op[0]:
+					"add": st[op[1]] += _arg(op, 2, it)
+					"push": st[op[1]].append(_arg(op, 2, it))
+					"push_all": st[op[1]].append_array(_arg(op, 2, it))
+					"floor": st[op[1]] = maxi(st[op[1]], _arg(op, 2, it))
 			"if":
 				if truthy(ev(op[1], it)):
 					run_fx(op[2], it)
 				elif op.size() > 3:
 					run_fx(op[3], it)
-			"do": run_fx(data.effect_macros[op[1]], it)
+			"do":
+				if not data.get("effect_macros", {}).has(op[1]):
+					_fail("unknown effect macro '%s' at node %s" % [op[1], st.get("node")])
+					continue
+				run_fx(data.effect_macros[op[1]], it)
+			"cast": _cast_effect(op, it)
 			_:
 				if not _effect(op, it):
 					_fail("unknown effect " + str(op[0]))
@@ -269,6 +284,9 @@ func enter(id: String) -> Dictionary:
 	var to := _redirect(id)
 	if to != "" and to != id:
 		return enter(to)
+	if not nodes.has(id):
+		_fail("missing node '%s' (entered from %s)" % [id, st.get("node")])
+		return {}
 	var n: Dictionary = nodes[id]
 	st.node = id
 	_entering(n)
@@ -309,7 +327,11 @@ func enter(id: String) -> Dictionary:
 ## Picks choice i of the current node: logs it, runs its effects and reply, enters its next node.
 func choose(s: Dictionary, i: int) -> Dictionary:
 	st = s
-	var c: Dictionary = build_choices(nodes[st.node])[i]
+	var built := build_choices(nodes[st.node])
+	if i < 0 or i >= built.size():
+		_fail("choice %d out of range at node %s (%d choices)" % [i, st.node, built.size()])
+		return {}
+	var c: Dictionary = built[i]
 	log_line("> " + c.t)
 	run_fx(c.item.get("fx"), c.it)
 	for p in paras(c.item.get("reply", []), c.it):
@@ -323,3 +345,208 @@ func _view_open(_n: Dictionary, _v: Dictionary) -> void: pass
 func _view_body(_n: Dictionary, _v: Dictionary) -> void: pass
 func _view_kind(_n: Dictionary, _v: Dictionary) -> void: pass
 func _choice_view(c: Dictionary) -> Dictionary: return {"t": c.t}
+
+
+# ---------- cast (experimental) ----------
+## Per-character state kept in st.cast, so it saves with everything else:
+##   {id: {"knows": {fact: value}, "feels": {other: int}, "memory": [tag], "owes": [task], "state": {key: value}}}
+## The story file's "cast" section gives each character a "start" (any of those keys) and "on":
+## event -> list of rules {"if"?, "fx"?, "say"?}. One effect op, "cast", does the rest:
+##   ["cast", "learn", who, fact, value?]   ["cast", "forget", who, fact]
+##   ["cast", "feel", who, other, delta]    ["cast", "remember", who, tag]
+##   ["cast", "owe", who, task]             ["cast", "settle", who, task]
+##   ["cast", "set", who, key, value]       ["cast", "notice", event, who_list?]
+## "notice" runs, for each listed character (default: the whole cast, in file order), the first rule
+## whose "if" holds, with `it` = that character. "self" as who means `it`. See story/README.md, "Cast".
+
+const CAST_KEYS := ["knows", "feels", "memory", "owes", "state"]
+
+
+## Fresh st.cast from the story file's "cast" starts. Put the result in the game's state.
+func new_cast() -> Dictionary:
+	var out := {}
+	for id in data.get("cast", {}):
+		var p := {"knows": {}, "feels": {}, "memory": [], "owes": [], "state": {}}
+		var start: Dictionary = data.cast[id].get("start", {})
+		for k in start:
+			if not k in CAST_KEYS:
+				_fail("cast %s: unknown start key '%s'" % [id, k])
+				continue
+			p[k] = start[k].duplicate(true)
+		out[id] = p
+	return out
+
+
+func _member(who) -> Dictionary:
+	var p = st.get("cast", {}).get(who)
+	if p == null:
+		_fail("unknown cast member '%s' at node %s" % [who, st.get("node")])
+		return {"knows": {}, "feels": {}, "memory": [], "owes": [], "state": {}}
+	return p
+
+func knows(who: String, fact: String) -> bool: return _member(who).knows.has(fact)
+func belief(who: String, fact: String): return _member(who).knows.get(fact)
+func feels(who: String, other: String) -> int: return _member(who).feels.get(other, 0)
+func recalls(who: String, tag: String) -> bool: return tag in _member(who).memory
+func owes(who: String, task: String) -> bool: return task in _member(who).owes
+func state_of(who: String, key: String): return _member(who).state.get(key)
+
+
+func _cast_effect(op: Array, it) -> void:
+	var verb = op[1] if op.size() > 1 else null
+	if verb == "notice":
+		var event = _arg(op, 2, it)
+		var cast: Dictionary = data.get("cast", {})
+		for id in (_arg(op, 3, it) if op.size() > 3 else cast.keys()):
+			for rule in cast.get(id, {}).get("on", {}).get(event, []):
+				if not rule.has("if") or truthy(ev(rule["if"], id)):
+					run_fx(rule.get("fx"), id)
+					for line in paras(rule.get("say", []), id):
+						log_line(line)
+					break
+		return
+	var who = _arg(op, 2, it)
+	if who == "self":
+		who = it
+	var p := _member(who)
+	var key = _arg(op, 3, it)
+	match verb:
+		"learn": p.knows[key] = _arg(op, 4, it) if op.size() > 4 else true
+		"forget": p.knows.erase(key)
+		"feel":
+			var other = it if key == "self" else key
+			p.feels[other] = p.feels.get(other, 0) + _arg(op, 4, it)
+		"remember":
+			if not key in p.memory:
+				p.memory.append(key)
+		"owe":
+			if not key in p.owes:
+				p.owes.append(key)
+		"settle": p.owes.erase(key)
+		"set": p.state[key] = _arg(op, 4, it)
+		_: _fail("unknown cast verb '%s' at node %s" % [verb, st.get("node")])
+
+
+# ---------- checks ----------
+
+## Static check of the story file: choice targets, effect macros, tables, cast members and expressions
+## that do not parse. Returns one line per problem; empty means none found. Targets and names
+## written as expressions are checked only when they run (StoryWalk finds those).
+func check_refs() -> Array[String]:
+	var out: Array[String] = []
+	for id in nodes:
+		_check_item(nodes[id], "node " + id, out)
+	for name in data.get("effect_macros", {}):
+		_check_item(data.effect_macros[name], "effect macro " + name, out)
+	for id in data.get("cast", {}):
+		_check_item(data.cast[id].get("on", {}), "cast member " + id, out)
+	return out
+
+
+func _check_item(item, where: String, out: Array[String]) -> void:
+	if item is Dictionary:
+		if item.has("next") and item.next is String and not nodes.has(item.next):
+			out.append("%s: choice goes to missing node '%s'" % [where, item.next])
+		for k in item:
+			if k in ["if", "expr", "foreach"] and item[k] is String:
+				_check_expr(item[k], where, out)
+			_check_item(item[k], where, out)
+	elif item is Array:
+		if item.size() > 1 and item[0] is String and item[1] is String:
+			if item[0] == "do" and not data.get("effect_macros", {}).has(item[1]):
+				out.append("%s: unknown effect macro '%s'" % [where, item[1]])
+		if item.size() > 2 and str(item[0]) == "cast" and item[1] is String and item[1] != "notice" and item[2] is String:
+			if not item[1] in ["learn", "forget", "feel", "remember", "owe", "settle", "set"]:
+				out.append("%s: unknown cast verb '%s'" % [where, item[1]])
+			elif item[2] != "self" and not data.get("cast", {}).has(item[2]):
+				out.append("%s: unknown cast member '%s'" % [where, item[2]])
+		for x in item:
+			_check_item(x, where, out)
+	elif item is String:
+		var src: String = item
+		var at := 0
+		while true:
+			var i := src.find("{{", at)
+			if i < 0:
+				break
+			var j := src.find("}}", i)
+			if j < 0:
+				out.append("%s: unclosed {{ in '%s'" % [where, src])
+				break
+			_check_expr(src.substr(i + 2, j - i - 2).strip_edges(), where, out)
+			at = j + 2
+
+
+func _check_expr(src: String, where: String, out: Array[String]) -> void:
+	var e := Expression.new()
+	var names := state_inputs.duplicate()
+	names.append_array(["it", "a", "b"])
+	if e.parse(src, names) != OK:
+		out.append("%s: expression does not parse: '%s' (%s)" % [where, src, e.get_error_text()])
+		return
+	for re_name in [["m", "macros"], ["table", "tables"], ["keys", ""]]:
+		var rx := RegEx.create_from_string("\\b" + re_name[0] + "\\(\\s*'([^']*)'")
+		for hit in rx.search_all(src):
+			var name := hit.get_string(1)
+			var home: Dictionary = data.get(re_name[1], {}) if re_name[1] != "" else data
+			if re_name[0] == "table" and not home.has(name) and data.get(name) is Dictionary:
+				continue
+			if not home.has(name):
+				out.append("%s: unknown %s '%s' in '%s'" % [where, re_name[0], name, src])
+
+
+# ---------- saves ----------
+
+## Bump in a game when its state shape changes, and handle older saves in _migrate.
+var save_version := 1
+const SAVE_FORMAT := 1
+
+## The whole state (plus `extra`, such as an RNG position) as save text. Types survive the round trip.
+func to_save(extra := {}) -> String:
+	return JSON.stringify({"gamekit_save": SAVE_FORMAT, "story": story_name, "version": save_version,
+		"state": JSON.from_native(st), "extra": JSON.from_native(extra)}, "\t")
+
+
+## Restores st from save text and returns its `extra`, or null if the text is not a usable save.
+## Saves from an older save_version pass through _migrate(state, from_version) first.
+func from_save(text: String):
+	var d = JSON.parse_string(text)
+	if not d is Dictionary or d.get("gamekit_save") != float(SAVE_FORMAT) or d.get("story") != story_name:
+		_fail("not a save for " + story_name)
+		return null
+	var version := int(d.get("version", 0))
+	if version > save_version:
+		_fail("save version %d is newer than this game (%d)" % [version, save_version])
+		return null
+	var state = JSON.to_native(d.state)
+	if not state is Dictionary:
+		_fail("save has no state")
+		return null
+	if version < save_version:
+		state = _migrate(state, version)
+		if not state is Dictionary:
+			_fail("could not migrate save version %d" % version)
+			return null
+	st = state
+	return JSON.to_native(d.extra)
+
+
+func save_file(path: String, extra := {}) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		_fail("cannot write " + path)
+		return false
+	f.store_string(to_save(extra))
+	return true
+
+
+func load_file(path: String):
+	if not FileAccess.file_exists(path):
+		_fail("no save at " + path)
+		return null
+	return from_save(FileAccess.get_file_as_string(path))
+
+
+## Override to upgrade an older save's state to save_version. Return the new state, or null.
+func _migrate(state: Dictionary, _from_version: int):
+	return state

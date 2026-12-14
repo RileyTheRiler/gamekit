@@ -11,7 +11,9 @@ func _ready() -> void:
 			if sk.get_bone_name(bone).ends_with(part):
 				chain.append(bone)
 				break
-	assert(chain.size() == 4)
+	if chain.size() != 4:
+		push_error("hold_prop: no Mixamo-style right arm chain; turning off")
+		active = false
 
 
 func _process_modification() -> void:

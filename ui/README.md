@@ -24,4 +24,4 @@ Provide a Texture2D for `portrait` and a callable for `advance`. Empty names hid
 
 Use `DialogueBox.fade_in(canvas_item)` after adding a new location to the tree. The tween is bound to that item.
 
-Run `godot --headless --path godot -s res://addons/gamekit/tests/dialogue_box_test.gd` from the repository root.
+Run `godot --headless --path <project> -s res://addons/gamekit/tests/dialogue_box_test.gd`, or `sh tests/run_all.sh` for every kit check.

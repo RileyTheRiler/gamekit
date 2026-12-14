@@ -14,7 +14,10 @@ func _ready() -> void:
 				if sk.get_bone_name(i).ends_with(side+part):
 					chain.append(i)
 					break
-		assert(chain.size() == parts.size())
+		if chain.size() != parts.size():
+			push_error("kneel_pose: no Mixamo-style %s leg chain; turning off" % side)
+			active = false
+			return
 		chains.append(chain)
 
 

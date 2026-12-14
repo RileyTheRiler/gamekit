@@ -11,7 +11,8 @@ extends RefCounted
 ## make_state:  Callable(seed) returning the starting state for that run.
 ## play:        optional Callable(runner, view, rng) -> view for views that are not "choices"
 ##              (dice checks and the like). Return {} if it cannot play the view.
-## A run ends at a view with kind "ending" or with nothing to choose.
+## A run ends at a view with kind "ending" or with nothing to choose. A run whose runner returns
+## an empty view (a missing node, a bad choice) is listed in stuck, and its error in errors.
 
 const Rng := preload("res://addons/gamekit/story/mulberry32.gd")
 
@@ -30,7 +31,7 @@ static func run(make_runner: Callable, make_state: Callable, runs: int, play := 
 		r.st = make_state.call(seed)
 		var v: Dictionary = r.enter(start_node if start_node != "" else all_nodes[0])
 		var steps := 0
-		while true:
+		while not v.is_empty():
 			seen[v.id] = true
 			if v.kind == "ending" or (v.kind == "choices" and v.choices.is_empty()) or v.kind == null:
 				if v.kind == "ending":
@@ -44,12 +45,11 @@ static func run(make_runner: Callable, make_state: Callable, runs: int, play := 
 				v = r.choose(r.st, int(rng.next() * v.choices.size()))
 			elif play.is_valid():
 				v = play.call(r, v, rng)
-				if v.is_empty():
-					stuck.append(seed)
-					break
 			else:
 				stuck.append(seed)
 				break
+		if v.is_empty():
+			stuck.append(seed)
 		for e in r.errors:
 			errors.append("seed %d: %s" % [seed, e])
 	return {"endings": endings, "unreached": all_nodes.filter(func(k): return not seen.has(k)), "errors": errors, "stuck": stuck}

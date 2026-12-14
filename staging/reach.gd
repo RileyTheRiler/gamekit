@@ -17,7 +17,8 @@ func _ready() -> void:
 					break
 		if chain.size() == 3:
 			return
-	assert(false, "no %s arm chain" % side)
+	push_error("reach: no %s arm chain; turning off" % side)
+	active = false
 
 
 func _turn(bone: int, from: Vector3, to: Vector3) -> void:

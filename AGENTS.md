@@ -11,11 +11,12 @@ C:\Users\riley\Documents\common-dream-3d).
    project (`starter/`) and this kit into `<new folder>/addons/gamekit`. The starter opens in
    Godot 4.8 to a floor, a walking stand-in (WASD or click) and a story box (number keys).
 2. Put game content outside `addons/`: story data in `data/`, scripts in `scripts/`, art in `assets/`.
-   Do not edit the kit copy for one game; improve the kit in Common Dream's repo and copy it again.
+   Make shared changes in RileyTheRiler/gamekit, the master repository. Never copy a game's bundled kit back over the master.
 3. Use the kit's modules (README.md) instead of writing new versions of them.
 4. Check every step the way Common Dream does: seeded replays for story logic, windowed captures
    for anything visual, and a commit per finished step with how it was checked. The kit's own
-   check: `godot --headless --path <project> -s res://addons/gamekit/tests/story_runner_test.gd`.
+   checks: `sh tests/run_all.sh <godot binary>` in the gamekit repo (about 5 s). Run
+   `runner.check_refs()` on a new story file before walking it.
 
 ## Rules
 - Spend nothing: free local tools only (Godot, Blender, local Hunyuan3D, free Mixamo), unless
@@ -24,6 +25,9 @@ C:\Users\riley\Documents\common-dream-3d).
 - Rigs are Mixamo-style (Hips, Spine, Neck, Head, LeftArm/LeftForeArm/LeftHand ...). The
   character pipeline in `pipeline/` (see pipeline/README.md) makes rigs with these names.
 - Render movies windowed, never headless.
+
+## Status (2026-12-13)
+Version 0.2.0: see CHANGELOG.md for what changed, the audit and the next task.
 
 ## Status (2026-12-12)
 The kit is being split out of Common Dream one module at a time. Present now: the story runner core

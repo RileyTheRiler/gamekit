@@ -7,7 +7,8 @@ var limits := Rect2()
 var obstacles: Array[Rect2] = []
 var path: PackedVector3Array
 var cell := 0.2
-var region := Rect2i(-20, -25, 32, 53)
+## Grid cells to search, in cell units. Leave empty to cover `limits` (the usual case).
+var region := Rect2i()
 var speed := 2.0
 var arrive := 0.055
 
@@ -25,18 +26,21 @@ func clear(p: Vector3) -> bool:
 ## Plans a path from `from` to `to`. The grid is built only when asked, so blocks can change freely.
 func plan_to(from: Vector3, to: Vector3) -> void:
 	var grid := AStarGrid2D.new()
-	grid.region = region
+	grid.region = region if region.has_area() else Rect2i(Vector2i((limits.position / cell).floor()) - Vector2i.ONE, Vector2i((limits.size / cell).ceil()) + Vector2i(3, 3))
 	grid.cell_size = Vector2.ONE * cell
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	var start := Vector2i((Vector2(from.x, from.z) / cell).round())
 	var end := Vector2i((Vector2(to.x, to.z) / cell).round())
+	path.clear()
+	if not grid.region.has_point(start) or not grid.region.has_point(end):
+		push_error("walk_area: %s or %s is outside the walk grid %s" % [from, to, grid.region])
+		return
 	for x in range(grid.region.position.x, grid.region.end.x):
 		for z in range(grid.region.position.y, grid.region.end.y):
 			var id := Vector2i(x, z)
 			if id != start and id != end and not clear(Vector3(x * cell, 0, z * cell)):
 				grid.set_point_solid(id)
-	path.clear()
 	for point in grid.get_point_path(start, end):
 		path.append(Vector3(point.x, 0, point.y))
 	path.append(to)

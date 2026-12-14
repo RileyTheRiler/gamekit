@@ -1,0 +1,101 @@
+{
+  "_about": "Kit check for the cast: two characters, one player, one storeroom, one flask of oil. The cook owes the sick ward its night lamp; the guard owes the gate a watch lamp. Only the cook knows the oil is in the cellar; the guard wrongly thinks it is gone. The cook remembers the guard taking her bread last winter. Nothing here belongs to a game.",
+  "cast": {
+    "guard": {
+      "start": {
+        "knows": {"oil_in_cellar": false},
+        "feels": {"cook": 1},
+        "owes": ["gate_lamp"]
+      },
+      "on": {
+        "dusk": [
+          {"if": "belief(it, 'oil_in_cellar') == true and flag('oil') == 'cellar' and feels(it, 'cook') < 1",
+           "fx": [["flag", "oil", "guard"], ["cast", "settle", "self", "gate_lamp"], ["cast", "notice", "oil_missing", ["cook"]]],
+           "say": ["The guard goes down to the cellar and comes back with the flask under his coat."]},
+          {"if": "belief(it, 'oil_in_cellar') == true and flag('oil') == 'cellar'",
+           "fx": [["cast", "remember", "self", "left_oil_for_cook"]],
+           "say": ["The guard stops at the cellar door, thinks of the cook, and walks his round in the dark."]},
+          {"say": ["The guard lights a stub of candle at the gate."]}
+        ],
+        "oil_missing": [
+          {"if": "flag('oil') == 'guard'", "fx": [["cast", "remember", "self", "hid_the_oil"]]},
+          {"fx": [["cast", "feel", "self", "player", -1], ["cast", "remember", "self", "suspects_player"]],
+           "say": ["The guard looks at you a moment too long."]}
+        ]
+      }
+    },
+    "cook": {
+      "start": {
+        "knows": {"oil_in_cellar": true},
+        "memory": ["guard_took_bread"],
+        "owes": ["ward_lamp"]
+      },
+      "on": {
+        "asked_for_oil": [
+          {"if": "feels(it, 'player') >= 2",
+           "fx": [["cast", "set", "self", "answer", "yes"], ["flag", "oil", "player"], ["cast", "remember", "self", "gave_player_oil"]],
+           "say": ["\"You carried my water. Take it, and don't tell the ward.\""]},
+          {"if": "owes(it, 'ward_lamp')",
+           "fx": [["cast", "set", "self", "answer", "no"], ["cast", "feel", "self", "player", -1], ["cast", "remember", "self", "player_asked_for_oil"]],
+           "say": ["\"That oil is for the ward. No.\""]}
+        ],
+        "dusk": [
+          {"if": "flag('oil') == 'cellar' and owes(it, 'ward_lamp')",
+           "fx": [["flag", "oil", "ward"], ["cast", "settle", "self", "ward_lamp"]],
+           "say": ["The cook carries the flask up to the ward and fills its lamp."]},
+          {"if": "owes(it, 'ward_lamp')",
+           "say": ["The cook searches the cellar shelf twice."]}
+        ],
+        "oil_missing": [
+          {"if": "recalls(it, 'player_asked_for_oil')",
+           "fx": [["cast", "feel", "self", "player", -2], ["cast", "remember", "self", "blames_player"]],
+           "say": ["\"You asked for it this afternoon,\" the cook says."]},
+          {"if": "recalls(it, 'guard_took_bread')",
+           "fx": [["cast", "feel", "self", "guard", -2], ["cast", "remember", "self", "blames_guard"]],
+           "say": ["\"Him again,\" the cook says, looking toward the gate."]},
+          {"fx": [["cast", "feel", "self", "player", -2], ["cast", "remember", "self", "blames_player"]],
+           "say": ["The cook stares at you."]}
+        ]
+      }
+    }
+  },
+  "nodes": {
+    "morning": {
+      "text": ["Morning in the storeroom. The cook is hauling water; the guard is mending the gate."],
+      "choices": [
+        {"t": "Carry the cook's water.", "fx": [["cast", "feel", "cook", "player", 2], ["cast", "remember", "cook", "player_helped"]], "next": "noon"},
+        {"t": "Hold the gate for the guard.", "fx": [["cast", "feel", "guard", "player", 2], ["cast", "remember", "guard", "player_helped"]], "next": "noon"},
+        {"t": "Keep to yourself.", "next": "noon"}
+      ]
+    },
+    "noon": {
+      "text": ["At noon the guard grumbles that the last of the oil is gone."],
+      "choices": [
+        {"t": "Tell him the oil is in the cellar.", "fx": [["cast", "learn", "guard", "oil_in_cellar", true]], "next": "afternoon"},
+        {"t": "Tell him the cook is hoarding it.", "fx": [["cast", "learn", "guard", "oil_in_cellar", true], ["cast", "learn", "guard", "cook_hoards", true], ["cast", "feel", "guard", "cook", -2]], "next": "afternoon"},
+        {"t": "Say nothing.", "next": "afternoon"}
+      ]
+    },
+    "afternoon": {
+      "text": ["The cook is alone by the stove."],
+      "choices": [
+        {"t": "Ask the cook for the oil.", "fx": [["cast", "notice", "asked_for_oil", ["cook"]]], "next": "dusk"},
+        {"t": "Leave her be.", "next": "dusk"}
+      ]
+    },
+    "dusk": {
+      "enter": [["cast", "notice", "dusk"]],
+      "text": [{"if": "flag('oil') == 'player'", "t": "You hold the only flask of oil in the house.", "else": "Dusk comes in."}],
+      "choices": {"cases": [
+        {"if": "flag('oil') == 'ward'", "choices": [{"t": "Night falls.", "next": "ward_lit"}]},
+        {"if": "flag('oil') == 'player'", "choices": [{"t": "Night falls.", "next": "your_lamp"}]},
+        {"if": "flag('oil') == 'guard' and recalls('cook', 'blames_guard')", "choices": [{"t": "Night falls.", "next": "quarrel"}]},
+        {"choices": [{"t": "Night falls.", "next": "suspected"}]}
+      ]}
+    },
+    "ward_lit": {"ending": true, "name": "The ward is lit", "text": ["The ward's lamp burns all night."]},
+    "your_lamp": {"ending": true, "name": "Your lamp", "text": ["Your lamp burns; the ward is dark, and the cook knows why."]},
+    "quarrel": {"ending": true, "name": "The quarrel", "text": ["The gate is lit. The cook does not speak to the guard again."]},
+    "suspected": {"ending": true, "name": "Suspected", "text": ["The gate is lit, the ward is dark, and the cook believes you took the oil."]}
+  }
+}
