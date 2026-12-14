@@ -46,6 +46,27 @@ this work is stacked on that branch to keep its asset validator and fixture avai
   after PR 2 merges retarget the lab PR to main and verify the diff. Do not overwrite the kit
   from a game or modify Tardis without applicable approval.
 
+### Follow-up (December 14 UTC): evidence collection
+- Baseline PR 3 head `463e78d`; same draft branch, still stacked on PR 2.
+- Added `tests/verify_lab.sh`: one local command for strict two-rig tests, preserved diagnostic
+  logs, 1080p windowed videos and separate real-time performance logs. Fresh evidence directory
+  outside the kit; rejects an identical copy of the fixture as the second rig. No runtime
+  or existing test modifications. Updated testing/README.md with command and limitations.
+- Added `tests/verify_lab_test.sh`. Actually executed shell syntax checks for both scripts
+  and the mock suite locally: 12/12 cases passed (success, failed suite/import/capture,
+  absent video/timing, script error with zero exit, duplicate fixture, overwrite, missing model,
+  unavailable engine, evidence inside repo). Failure evidence preserved; import failure stops
+  capture. GitHub readback blob hashes matched locally tested files:
+  verifier 74466a36cc30bb3858bf42c868a5b4ff27baada2,
+  mock test 51c978b7a48f17eb2e01c0190e7b0a21f1b05c8e.
+- Confirmed by local filesystem/command checks that Godot and a GDScript linter are absent.
+  Direct GitHub Git access failed DNS resolution; Tardis remains inaccessible. No Godot
+  tests, visual results, or performance results in this follow-up. Mock timings and movies
+  were disposable test data, never actual evidence. Windows/Git Bash execution unverified.
+- Decision: collect captures even after suite failure for diagnosis, but exit nonzero.
+  Evidence collection is not acceptance: human visual review and evaluation of actual
+  timing values remain mandatory. Do not weaken the heading gate or move to later phases.
+
 ### Next task / acceptance
 On a machine with Godot 4.8, run the full suite with GAMEKIT_LAB_REQUIRE_MODEL=1 and a locally
 approved real character. Reproduce failures, fix only demonstrated problems, then rerun all
