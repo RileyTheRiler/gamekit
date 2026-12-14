@@ -28,7 +28,8 @@ var cam: Camera3D
 var kneel: SkeletonModifier3D
 var reach: SkeletonModifier3D
 var status: Label
-var dialogue: HBoxContainer
+var skeleton: Skeleton3D
+var dialogue
 var failures: Array[String] = []
 var trace: Array = []
 var phases: Array[String] = []
@@ -92,7 +93,7 @@ func build_course() -> void:
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.current = true
-	CameraMoves.shot(cam, START + OFFSET, START + Vector3.UP)
+	CameraMoves.shot(cam, START + Vector3.UP + OFFSET, START + Vector3.UP)
 	if not manual:
 		var ui := CanvasLayer.new()
 		add_child(ui)
@@ -125,6 +126,7 @@ func attach_model() -> bool:
 		return false
 	anim = players[0] as AnimationPlayer
 	var sk := skeletons[0] as Skeleton3D
+	skeleton = sk
 	# Alias imported loop names to the names WalkArea already expects. Local to this
 	# AnimationPlayer; never change the source GLB or its cached library.
 	var library := AnimationLibrary.new()
@@ -228,8 +230,12 @@ func step() -> void:
 	CameraMoves.follow(cam, actor.position + Vector3.UP, OFFSET, STEP)
 	max_camera_step = maxf(max_camera_step, old_cam.distance_to(cam.position))
 	# Compare deterministic root/camera and clip state, not rendered pixels or engine timing.
+	var pose: Array = []
+	for i in skeleton.get_bone_count():
+		pose.append(skeleton.get_bone_pose(i))
+	var clip_time := anim.current_animation_position if anim.is_playing() else 0.0
 	trace.append([phase, actor.position, actor.rotation.y, cam.position, cam.rotation,
-		String(anim.current_animation), snappedf(anim.current_animation_position, 0.000001)])
+		String(anim.current_animation), snappedf(clip_time, 0.000001), pose])
 
 func round_trip() -> bool:
 	var path := "user://mechanics_lab_%s_%s.json" % [OS.get_process_id(), Time.get_ticks_usec()]
