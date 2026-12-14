@@ -17,5 +17,7 @@ outside `addons/` and uses the kit.
 | `tests/` | `run_all.sh` makes a fresh starter game and runs every check plus a 120-frame boot. `story_runner_test.gd`, `cast_test.gd` (cast, saves, errors), `walk_area_test.gd`, `dialogue_box_test.gd`, `asset_check_test.gd` (on `tests/fixtures`). | new |
 | `staging/` | Pose modifiers on Mixamo-style rigs: `reach.gd` (two-bone IK to a point), `kneel_pose.gd`, `hold_prop.gd`; `set_builder.gd` (box, post, rod, round piece, light, cached materials); `walk_area.gd` (walkable floor, grid path around blocks, walk or WASD with walk/idle clips); `camera_moves.gd` (cut to a shot, ease-follow) | moved |
 
+Phase 2 draft: the separate [mechanics laboratory](testing/README.md#mechanics-laboratory-phase-2-draft) exercises the existing staging modules. It is not yet runtime-verified; the starter remains unchanged.
+
 Planned moves, each kept only if the 27,000-run replay and the windowed checks still pass:
 the UI route runner (a windowed check that clicks through a game's screens). See Common Dream's `docs/foundation.md`.
