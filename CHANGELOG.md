@@ -3,6 +3,87 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## 0.3.0 (2026-12-14), iteration 2: reconcile and model check
+
+**Repository:** RileyTheRiler/gamekit, branch `kit-assets-2`, baseline `2a139ec` (main after PR 1).
+Common Dream was read from GitHub branch `backup/tardis-2026-12-12` at `0ada1b6` (Dec 12 20:22 MST).
+Tardis may hold later work. The device was offline, so nothing was read from it.
+
+### Reconcile (Phase 0)
+- Master: gamekit `main` `2a139ec` = PR 1 (`2f47064`) + `6acce4c` (run_all.sh failure detection,
+  AGENTS.md names this repo as master). No other branches hold unmerged work.
+- Common Dream's bundled copy (`godot/addons/gamekit` at `0ada1b6`) matches `2f47064` file for file. It
+  differs from master only in AGENTS.md, CHANGELOG.md and tests/run_all.sh (`6acce4c`, docs and test
+  tooling, no runtime code). `tools/kit/sync_kit.sh` refuses to copy a game's copy over the master.
+- The 27,000-run Night Eleven v0.5 replay with the 0.2.0 runner passed on Tardis (`0ada1b6`,
+  27,000 identical, zero engine errors), so the open step from 0.2.0 is closed.
+- GitHub `main` of common-dream-3d (`348ab24`, Dec 11) is far behind the backup branch (107 commits).
+- Stable: story runner, StoryWalk, Mulberry32, dialogue box, staging, starter, saves, check_refs,
+  model check. Experimental: cast. Not yet built: UI route runner (still in Common Dream).
+
+### Added
+- `testing/asset_check.gd` and its command line `testing/check_assets.gd` (testing/README.md). Checks
+  the skeleton (both Mixamo and autorig names), skinning, +Z facing, required clips and their tracks,
+  triangle and texture budgets, height and floor (skinned meshes measured as the skeleton places
+  them), materials in the file, provenance from a sidecar or CSV log, license, and Godot import.
+- `tests/fixtures/`: original CC0 box figures from `make_fixtures.gd`. `figure_ok` and `crate_ok`
+  pass. The broken ones have a missing bone, a missing clip, 100x scale, a -Z facing, a 0.6 m lift
+  and a missing material. Budgets are tested by tightening the rules. About 280 KB, imported in every
+  new game.
+- `tests/asset_check_test.gd`. `run_all.sh` also checks the command's exit codes.
+
+### Fixed
+- AGENTS.md and pipeline/README.md said the autorig makes Mixamo names. It makes `LeftUpperArm`,
+  `LeftUpperLeg` and so on (checked in all 31 rigged Common Dream files).
+
+### Tests actually run (Godot 4.8 stable, Linux headless)
+- `sh tests/run_all.sh`: asset_check, cast, dialogue box, story_runner and walk_area PASS. The
+  check_assets command PASSES (exit 0 for good, 1 for broken). The starter boots for 120 frames.
+  Exit 0, 6.9 s.
+- Every broken fixture fails with exactly its own error, both through Godot's import and when read
+  directly. While building the check, it first passed the 100x, -Z and lifted figures because
+  Godot's glTF export drops the skeleton node's transform. The fixtures now bake those faults into the
+  bones and vertices, and the check now fails each one.
+- Common Dream characters (50 .glb files at `0ada1b6`, imported in 23 s, 36 rigged files checked in
+  2.0 s, with `--log=godot/assets/asset_log.csv`):
+  - 35 of 36 rigged or Mixamo files pass: 14,499 to 15,000 triangles, 0.98 to 1.87 m tall, feet on
+    the floor.
+  - `june/june_mixamo_v1.glb` fails because it has only a `sit` clip. It is an intermediate merge
+    source, not a game model.
+  - The first run also failed all 5 `*_mixamo_*` files. Godot renames `mixamorig:Hips` to
+    `mixamorig_Hips`, and the Mixamo meshes are centimetre-scale under a 0.01 skeleton. Both were
+    fixed in the check, not the assets.
+  - All 36 warn "no license recorded": the asset log has tool, model and credits but no license.
+  - The 5 sleepers, checked as props, sit 0.08 to 0.11 m above y = 0 (laid for a bed). They pass
+    with `--floor=0.2`.
+  - Not checked: the 13 mesh-only and texture-only intermediates.
+
+### Known limits
+- Rest pose only. It does not play clips or look for clipping or foot sliding: that needs windowed
+  captures (Phase 2, mechanics laboratory).
+- License is a warning by default because existing logs do not record one. Set `--license=error`
+  once they do.
+- Materials: BaseMaterial3D and ShaderMaterial textures only. It does not judge colour or style.
+
+### Decisions made without creative direction
+- Default budgets: 20,000 triangles and 2048 px textures. Current characters use about 15,000 and
+  1024 to 2048, leaving headroom.
+- The fixtures live in tests/ so the import check is real. That costs about 280 KB per new game.
+
+### Coordination notes
+- Common Dream: add a `license` column to `godot/assets/asset_log.csv`. Its pipeline output is
+  original work from local tools, Mixamo clips are under Adobe's terms, and ChatGPT art needs
+  recording. Then run `check_assets.gd` in `godot/` on `res://assets/characters` after each new
+  character.
+- Bring 0.3.0 into Common Dream's `godot/addons/gamekit` by copying the master in. Then run its
+  replay.
+
+### Next task
+Phase 2, the mechanics laboratory: a test scene built from the starter in which a rigged figure walks
+a planned path past blocks, turns, sits and stands. It should be checked headlessly (position,
+facing, no block crossed) and by a windowed capture. Accept it when the headless checks pass for
+`figure_ok` and for one Common Dream character, and a capture shows no sliding or clipping.
+
 ## 0.2.0 (2026-12-13), iteration 1: audit and stabilization
 
 **Repository:** RileyTheRiler/gamekit, branch `kit-audit-1`, baseline `a92a23e` (GitHub main, Dec 12

@@ -22,12 +22,13 @@ C:\Users\riley\Documents\common-dream-3d).
 - Spend nothing: free local tools only (Godot, Blender, local Hunyuan3D, free Mixamo), unless
   Riley records a budget.
 - Nothing in `addons/gamekit/` may name a specific game's characters, places or rules.
-- Rigs are Mixamo-style (Hips, Spine, Neck, Head, LeftArm/LeftForeArm/LeftHand ...). The
-  character pipeline in `pipeline/` (see pipeline/README.md) makes rigs with these names.
+- Rigs use Mixamo names (Hips, Spine, Neck, Head, LeftArm/LeftForeArm/LeftHand, LeftUpLeg/LeftLeg ...)
+  or the kit autorig's names (LeftUpperArm/LeftLowerArm, LeftUpperLeg/LeftLowerLeg). The staging
+  scripts accept both. Check every new model with `testing/check_assets.gd` (testing/README.md).
 - Render movies windowed, never headless.
 
-## Status (2026-12-13)
-Version 0.2.0: see CHANGELOG.md for what changed, the audit and the next task.
+## Status (2026-12-14)
+Version 0.3.0: see CHANGELOG.md for what changed, the audit and the next task.
 
 ## Status (2026-12-12)
 The kit is being split out of Common Dream one module at a time. Present now: the story runner core

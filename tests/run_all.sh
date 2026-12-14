@@ -30,6 +30,17 @@ for t in "$kit"/tests/*_test.gd; do
     echo "$line"
   fi
 done
+# The model check's command line: exit 0 for a good model, 1 for a broken one.
+fx="res://addons/gamekit/tests/fixtures"
+timeout 120 "$godot" --headless --path "$tmp/game" -s res://addons/gamekit/testing/check_assets.gd -- "$fx/figure_ok.glb" >/dev/null 2>&1
+good=$?
+timeout 120 "$godot" --headless --path "$tmp/game" -s res://addons/gamekit/testing/check_assets.gd -- "$fx/figure_no_walk.glb" >/dev/null 2>&1
+bad=$?
+if [ "$good" -eq 0 ] && [ "$bad" -eq 1 ]; then
+  echo "PASS check_assets command (good 0, broken 1)"
+else
+  status=1; echo "FAIL check_assets command (good $good, broken $bad; want 0 and 1)"
+fi
 out="$(timeout 120 "$godot" --headless --path "$tmp/game" --quit-after 120 2>&1)"
 code=$?
 if [ "$code" -ne 0 ] || printf '%s\n' "$out" | grep -qE 'SCRIPT ERROR|^ERROR'; then
