@@ -19,3 +19,68 @@ outside `addons/` and uses the kit.
 
 Planned moves, each kept only if the 27,000-run replay and the windowed checks still pass:
 the UI route runner (a windowed check that clicks through a game's screens). See Common Dream's `docs/foundation.md`.
+
+### Ambient activity
+
+Use one `staging/activity_picker.gd` instance per simulation. Supply a seed for repeatable tests.
+Advance it with elapsed seconds while active. Set `facts` to a snapshot of game state and
+call `notify_event(key, lifetime_seconds)` for transient stimuli. A successful selection
+consumes its event. Independent channels track their own last choice and cooldowns.
+
+```gdscript
+var picker = preload("res://addons/gamekit/staging/activity_picker.gd").new(42)
+picker.facts = {"open":true}
+picker.advance(0.5)
+picker.notify_event("arrival", 3.0)
+var action = picker.choose("host", [
+    {"id":"greet", "event":"arrival", "when":{"open":true}, "priority":2, "cooldown":8},
+    {"id":"tidy", "weight":2}, {"id":"rest"}
+])
+```
+
+Each option needs a unique string id in its channel. Highest eligible priority wins,
+then weighted random selection avoids an immediate repeat when possible. Pass only
+currently feasible actions. The caller executes the returned dictionary, or waits
+on an empty result. Extra fields can hold routes, animation names or lines.
+
+### Social memory
+
+Create one `staging/social_memory.gd` instance per campaign and call `enter(place_id)` once
+per visit. Use stable IDs for people and events. `remember(person, event)` returns true once
+per visit. `recall` gives the latest place, visit and count, or an empty dictionary.
+`earlier` checks whether the latest occurrence predates this visit. Use `adjust(a,b,delta)`
+to change how A feels about B from −3 to +3. Call it both ways for mutual changes.
+Read `affinity(a,b)` when building activity options. Include `snapshot()` in a save and
+call `restore(data)` with that trusted snapshot on load. A new instance starts empty.
+
+### Durable story saves
+
+Use `preload("res://addons/gamekit/story/save_slot.gd").new("user://campaign.")` once per slot.
+Call `slot.save_text(runner.to_save(extra))` and check the boolean result. Put RNG state,
+social memory snapshots and any pending actions in extra. On startup, `slot.load_text()`
+returns the newest checksum-valid text or an empty string. Select the matching story runner
+before calling `from_save(text)`. Check for a null result. Two generations rotate under
+the supplied path prefix. `slot.recovered` indicates a damaged generation was detected.
+Use a separate prefix for automated tests. The parent directory must already exist.
+
+### Pause and manual saves
+
+Add `ui/pause_menu.gd` as a child and enable `can_pause` during gameplay. Esc pauses
+the tree. Set `count` for the number of manual slots (default five). Assign `describe`
+a callable taking a slot index and returning a short description or an empty string.
+Index zero is reserved for the autosave. Connect `save_requested(index)`,
+`load_requested(index)` and `title_requested()` to the host. Use one SaveSlot prefix
+per index. The host calls `home(message)` after saving, or `close(false)` after a
+successful load. Set `note.text` to display a failure. Call `open(true)` to browse
+from the title. The menu restores the previous pause state when closed.
+
+### Journal
+
+Create one `story/journal.gd` per campaign. Call `put(section, stable_key, title, body)`
+for discovered information. Updating the same entry preserves its annotation. Supply
+`pause_menu.journal_provider` with a callable returning the model to enable the Journal
+button. The view shows sections in insertion order and reserves My Notes for the general
+notebook. Notes are plain text, updated in the model while typing. Connect
+`journal_closed` to your checkpoint handler. Include `journal.snapshot()` in each
+save and use `journal.restore(data)` on load. Games can rebuild derived sections from
+known story facts, keeping only notes and discovery records in the save.
