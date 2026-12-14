@@ -27,7 +27,7 @@ Use `--no-mesh` to reuse the raw mesh from an earlier run (fast; only Blender st
 | `fill_views.py` | Python | Fills holes in the cut views so the paint has no gaps |
 | `cleanup_mesh.py` | Blender | Scales to the height, decimates (default 14,500 triangles), shades smooth |
 | `paint_from_sheet.py` | Blender | Projects the front, side and back views onto the mesh and bakes one albedo. `--occluded-torso` for crossed arms |
-| `autorig.py` | Blender | 20-bone Mixamo-style rig (Hips, Spine, Head, arms, legs), weights, and idle, walk, talk and sit clips. `--child` for child proportions, `--long-coat` for coats past the knee |
+| `autorig.py` | Blender | 20-bone humanoid rig (Hips, Spine, Chest, Neck, Head, LeftUpperArm/LeftLowerArm/LeftHand, LeftUpperLeg/LeftLowerLeg/LeftFoot and the right side), weights, and idle, walk, talk and sit clips. `--child` for child proportions, `--long-coat` for coats past the knee |
 
 ## Extras
 
@@ -41,4 +41,4 @@ Use `--no-mesh` to reuse the raw mesh from an earlier run (fast; only Blender st
 
 ## Check the result
 
-Open the `.glb` in Godot and play each clip. The staging scripts in `../staging` (`reach.gd`, `kneel_pose.gd`, `hold_prop.gd`) expect these bone names. Review renders land in WORK_DIR.
+Run the model check first (`testing/check_assets.gd`, see testing/README.md). Then open the `.glb` in Godot and play each clip. The staging scripts in `../staging` (`reach.gd`, `kneel_pose.gd`, `hold_prop.gd`) expect these bone names. Review renders land in WORK_DIR.
