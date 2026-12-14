@@ -43,6 +43,30 @@ The block is visual geometry; this checks grid path and actor-centre clearance, 
 collision, foot contact, or a calibrated chair seat. The box figure's clips are deliberately simple
 asset fixtures, not production-quality animation.
 
+### Collect all Phase 2 evidence locally
+
+    sh tests/verify_lab.sh /path/to/godot /path/to/approved-character.glb /existing/parent/new-evidence-directory
+
+Requires Godot 4.8 stable, the locally approved real model, a display for windowed captures, and
+the shell utilities already used by run_all.sh (including timeout). The parent directory must
+exist; the evidence directory must be new and outside the kit. Use Git Bash on Windows.
+The script rejects an identical copy of the box fixture as the second model, uses temporary starter
+projects, runs the strict two-rig suite and a separate headless lab for full diagnostics, and
+records windowed AVI captures and separate real-time timing runs for both rigs. It records
+environment.txt, results.tsv, per-step logs and review.txt; it preserves evidence after test
+failure where possible and stops after failed import. It exits nonzero for failed steps, absent
+video files or absent timing reports. Nonempty video files are not proof of valid captures;
+review both clips and the actual timing values before approval. No engine or project assets
+are downloaded or uploaded by this command. Never merge based only on its exit code.
+
+Shell-only failure handling tests (no Godot required):
+
+    sh tests/verify_lab_test.sh
+
+These mock subprocesses and verify exit codes and retention of failure evidence; they do not
+validate any gameplay, visual or performance result. Godot Movie Maker reference:
+https://docs.godotengine.org/en/4.8/classes/class_moviewriter.html
+
 ### Run headless
 
     sh tests/run_all.sh /path/to/godot
