@@ -28,7 +28,7 @@ C:\Users\riley\Documents\common-dream-3d).
 - Render movies windowed, never headless.
 
 ## Status (2026-12-14)
-Version 0.3.0: see CHANGELOG.md for what changed, the audit and the next task.
+Version 0.3.0: see CHANGELOG.md for what changed, the audit and the next task. Phase 2 draft is stacked on PR 2. Use the separate mechanics laboratory in testing/README.md; it requires a locally supplied second rig for acceptance. Do not merge, change production movement or advance to Phase 3 until the gate is met.
 
 ## Status (2026-12-12)
 The kit is being split out of Common Dream one module at a time. Present now: the story runner core
