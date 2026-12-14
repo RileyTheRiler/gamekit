@@ -3,6 +3,56 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-14 UTC), iteration 3: mechanics laboratory draft
+
+**Repository:** RileyTheRiler/gamekit; branch `kit-mechanics-3`, baseline PR 2 head
+`ab6c664e26f0c4cc0e822fdb8562ae10d7fcb6a7` (version 0.3.0). PR 2 is still draft;
+this work is stacked on that branch to keep its asset validator and fixture available.
+
+### Changes / files
+- Added `testing/mechanics_lab.gd` and `testing/mechanics_lab.tscn`: a separate fixed-step
+  course using existing WalkArea, CameraMoves, KneelPose, Reach, DialogueBox and AssetCheck.
+- Added `tests/mechanics_lab_test.gd`, auto-discovered by run_all.sh: fixture and optional
+  local second model, strict heading, path, arrival, disk restore, phases and replay trace checks.
+- Updated testing/README.md, README.md, AGENTS.md and this checkpoint. No starter, runtime,
+  version, Common Dream, game assets or existing tests changed.
+
+### Checks actually run
+- Read PR 2 metadata and the relevant source at its pinned head; reviewed existing APIs.
+- Local Python calculation of WalkArea's 60 Hz turn interpolation: a sudden 45 degree
+  direction change leaves 38.25 degrees error on the first frame; a 90 degree change leaves
+  76.5 degrees. This reproduces the mathematical limitation, not actual Godot movement.
+- No Godot binary or GDScript linter in the execution environment; direct Git network access
+  is unavailable. No headless, import, windowed or replay test was executed in this iteration.
+  Prior checkpoint results are historical. All new tests are unverified.
+
+### Performance / known limitations
+- No Tardis measurements or screenshots/clips. The windowed lab reports frame timing and
+  camera translation when not recording; capture and actual visual review remain mandatory.
+- Strict 15 degree facing may fail on turns (see calculation). Do not weaken the gate.
+- Position and yaw round trip is a lab-only JSON fixture, not a production save migration.
+- Path clearance is grid/actor-centre based, not physics body collision. The fixture's simple
+  clips do not establish foot placement or realistic seating. Pose modifier rendering needs
+  windowed review. The lab tests do not measure production scene-transition hitches.
+- A real game rig is supplied locally via GAMEKIT_LAB_MODEL; strict acceptance uses
+  GAMEKIT_LAB_REQUIRE_MODEL=1. No game-specific asset or path is embedded in shared code.
+
+### Compatibility / decisions / coordination
+- Version stays 0.3.0 until Phase 2 is accepted. No new runtime APIs or game-specific behavior.
+- Proposed course: one block, 0.4 m clearance margin, 0.075 m arrival tolerance, fixed 60 Hz.
+  These are test choices, not approved game design. Root/camera/clip/bone trace equality is
+  not pixel equivalence. The strict heading limit is not waived at turns.
+- No merge, main push, deployment or paid services. Keep the lab PR stacked on PR 2;
+  after PR 2 merges retarget the lab PR to main and verify the diff. Do not overwrite the kit
+  from a game or modify Tardis without applicable approval.
+
+### Next task / acceptance
+On a machine with Godot 4.8, run the full suite with GAMEKIT_LAB_REQUIRE_MODEL=1 and a locally
+approved real character. Reproduce failures, fix only demonstrated problems, then rerun all
+existing tests and capture both figures windowed at 1080p. Record actual commands, exits,
+visual review (no sliding/clipping), p50/p99 and FPS. Confirm Night Eleven replay after any
+shared runtime change. Phase 2 is not accepted; Phases 3–5 remain on hold.
+
 ## 0.3.0 (2026-12-14), iteration 2: reconcile and model check
 
 **Repository:** RileyTheRiler/gamekit, branch `kit-assets-2`, baseline `2a139ec` (main after PR 1).
