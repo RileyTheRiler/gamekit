@@ -1,6 +1,6 @@
 ## Currently Playable
 
-- Verified on Tardis: 2026-12-15; `main` at `7ca3a68` (VERSION 0.3.0).
+- Verified on Tardis: 2026-12-15; `main` at `a34f397` (VERSION 0.3.0).
 - Only main scene: `starter/main.tscn`. A 10 m floor, two blocks,
   capsule stand-in, fixed camera and three-node example story.
 - From the repo root, with Godot 4.8 and a fresh destination:
@@ -15,8 +15,10 @@
 ## Verified Systems
 
 - PR #2 (`kit-assets-2`, `33eb321`), PR #3 (`kit-mechanics-3`, `3358314`),
-  and `.github/workflows/pr-check.yml` (`7ca3a68`) are merged on `main`.
-- Godot 4.8 on `7ca3a68` (`tests/run_all.sh`, 18 s): **12/13 PASS, 1 FAIL**:
+  `.github/workflows/pr-check.yml` (`7ca3a68`), and PR #6 (`a34f397`,
+  `walk_area.gd` unreachable goals, `clear_line()`, mid-walk stop) are
+  merged on `main`.
+- Godot 4.8 on `a34f397` (`tests/run_all.sh`, 25 s): **12/13 PASS, 1 FAIL**:
   - Passing: starter import, `activity`, `asset_check`, `cast`,
     `dialogue_box`, `journal`, `pause`, `save`, `social_memory`,
     `story_runner`, `walk_area`, `check_assets` CLI (good 0, broken 1),
@@ -34,8 +36,6 @@
   turn-interpolation lag. Blocks `pr-check.yml` `godot-tests` on PRs.
 - Phase 2 remains open: no two-rig `verify_lab.sh` run with a locally
   approved character GLB, no 1080p windowed review or Tardis timings.
-- `walk_area.gd` appends a destination even if A* returns no route;
-  planned motion bypasses clearance checks (static risk, not reproduced).
 - No unified spatial save, streaming, scheduled NPCs or asset catalog.
 
 ## Parked / Archive Candidates
