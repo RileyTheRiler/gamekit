@@ -41,6 +41,7 @@ func _init() -> void:
 	var actor := Node3D.new()
 	actor.position = Vector3(-3, 0, 0)
 	var anim := _anim()
+	root.add_child(anim)
 	for frame in 600:
 		if hall.move(actor, anim, 1.0 / 60) or hall.path.is_empty():
 			break
@@ -49,6 +50,25 @@ func _init() -> void:
 			break
 	if actor.position.x > -0.5:
 		fails.append("planned walk passed through a block, ended at %s" % actor.position)
+	if actor.position.x <= -1.0:
+		fails.append("planned walk never reached the dropped block, ended at %s" % actor.position)
+	if anim.current_animation != "idle":
+		fails.append("walk stopped at a block but plays '%s', not idle" % anim.current_animation)
+	# Start and end cells near a block: the first and last legs must not cut through it either.
+	for case in [
+			["off-grid corner", Rect2(0.92, -1.5, 1.0, 1.0), Vector3(1.2, 0, -1.6), Vector3(0.91, 0, -1.45)],
+			["thin wall", Rect2(0.95, -4.8, 0.1, 9.6), Vector3(2.0, 0, 0), Vector3(0.94, 0, 0)]]:
+		var c := WalkArea.new()
+		c.limits = a.limits
+		c.obstacles.append(case[1])
+		var ok: bool = c.plan_to(case[2], case[3])
+		var cut = _crossing(c, case[2])
+		if cut != null:
+			fails.append("%s: path crosses the block at %s: %s" % [case[0], cut, c.path])
+		if ok != not c.path.is_empty():
+			fails.append("%s: plan_to returned %s with path %s" % [case[0], ok, c.path])
+		if case[0] == "off-grid corner" and (not ok or c.path[c.path.size() - 1] != case[3]):
+			fails.append("%s: reachable goal gave no path: %s" % [case[0], c.path])
 	actor.free()
 	anim.free()
 	# A game may still set its own grid; a goal outside it gives no path instead of a straight line.
