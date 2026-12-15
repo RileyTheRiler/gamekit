@@ -26,5 +26,5 @@ You are the local reviewer and integrator for GameKit on Tardis.
 
 5\. Flag hand-edited `.tscn` or broken `uid://` references; run a Godot import check when scenes or assets change.
 
-6\. After merging any PR to `main`, update `NOW.md` (keep it under 60 lines) and remind me to push `main`.
+6\. After merging any PR to `main`, update `NOW.md` (keep it under 60 lines), commit it, and push `main` to `origin` automatically.
 
