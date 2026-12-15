@@ -23,8 +23,27 @@ func clear(p: Vector3) -> bool:
 	return true
 
 
+## True if the straight line from `a` to `b` stays on the floor and touches no block.
+func clear_line(a: Vector3, b: Vector3) -> bool:
+	if not clear(a) or not clear(b):
+		return false
+	var p := Vector2(a.x, a.z)
+	var q := Vector2(b.x, b.z)
+	for rect in obstacles:
+		var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+		for i in 4:
+			if Geometry2D.segment_intersects_segment(p, q, corners[i], corners[(i + 1) % 4]) != null:
+				return false
+	return true
+
+
 ## Plans a path from `from` to `to`. The grid is built only when asked, so blocks can change freely.
-func plan_to(from: Vector3, to: Vector3) -> void:
+## Returns false, leaving `path` empty, when `to` is blocked or no route reaches it. Every
+## segment of a planned path, from `from` to `to`, passes clear_line().
+func plan_to(from: Vector3, to: Vector3) -> bool:
+	path.clear()
+	if not clear(to):
+		return false
 	var grid := AStarGrid2D.new()
 	grid.region = region if region.has_area() else Rect2i(Vector2i((limits.position / cell).floor()) - Vector2i.ONE, Vector2i((limits.size / cell).ceil()) + Vector2i(3, 3))
 	grid.cell_size = Vector2.ONE * cell
@@ -32,18 +51,53 @@ func plan_to(from: Vector3, to: Vector3) -> void:
 	grid.update()
 	var start := Vector2i((Vector2(from.x, from.z) / cell).round())
 	var end := Vector2i((Vector2(to.x, to.z) / cell).round())
-	path.clear()
 	if not grid.region.has_point(start) or not grid.region.has_point(end):
 		push_error("walk_area: %s or %s is outside the walk grid %s" % [from, to, grid.region])
-		return
+		return false
+	# A cell is open only if its whole square is on the floor and touches no block, so moves
+	# between open neighbours (diagonals only past open corners) can never cross a block.
 	for x in range(grid.region.position.x, grid.region.end.x):
 		for z in range(grid.region.position.y, grid.region.end.y):
-			var id := Vector2i(x, z)
-			if id != start and id != end and not clear(Vector3(x * cell, 0, z * cell)):
-				grid.set_point_solid(id)
-	for point in grid.get_point_path(start, end):
+			if not _open(Vector2i(x, z)):
+				grid.set_point_solid(Vector2i(x, z))
+	var first = _entry(grid, start, from)
+	var last = _entry(grid, end, to)
+	if first == null or last == null:
+		return false
+	var route := grid.get_point_path(first, last)
+	if route.is_empty():
+		return false
+	for point in route:
 		path.append(Vector3(point.x, 0, point.y))
 	path.append(to)
+	return true
+
+
+func _open(id: Vector2i) -> bool:
+	var square := Rect2((Vector2(id) - Vector2(0.5, 0.5)) * cell, Vector2.ONE * cell)
+	if not limits.encloses(square):
+		return false
+	for rect in obstacles:
+		if rect.intersects(square, true):
+			return false
+	return true
+
+
+## The open cell nearest `at`, within two cells of `near`, joined to `at` by a clear line; or null.
+func _entry(grid: AStarGrid2D, near: Vector2i, at: Vector3):
+	var best = null
+	var best_d := INF
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			var id := near + Vector2i(dx, dz)
+			if not grid.region.has_point(id) or grid.is_point_solid(id):
+				continue
+			var p := Vector3(id.x * cell, 0, id.y * cell)
+			var d := p.distance_squared_to(at)
+			if d < best_d and clear_line(p, at):
+				best = id
+				best_d = d
+	return best
 
 
 ## Moves the actor one frame. Returns true on the frame it reaches the end of a planned path.
@@ -62,7 +116,15 @@ func move(actor: Node3D, anim: AnimationPlayer, delta: float) -> bool:
 		dir = dir.normalized()
 	if dir.length_squared() > 0.01:
 		var step := dir * delta * speed
-		if not path.is_empty() or clear(actor.position + step):
+		if not path.is_empty():
+			# A block may have moved onto the route since it was planned: stop rather than walk through.
+			if not clear(actor.position + step):
+				path.clear()
+				if anim.current_animation != "idle":
+					anim.play("idle", 0.2)
+				return false
+			actor.position += step
+		elif clear(actor.position + step):
 			actor.position += step
 		elif clear(actor.position + Vector3(step.x, 0, 0)):
 			actor.position.x += step.x
