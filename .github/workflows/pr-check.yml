@@ -1,0 +1,87 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ownership:
+    name: Ownership boundary check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check ownership boundaries
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            mechanics/*|story/*) role="mechanics-story" ;;
+            visuals/*|assets/*)  role="visuals-assets" ;;
+            *)
+              echo "Branch '$HEAD_REF' has no scoped ownership boundary; skipping."
+              exit 0
+              ;;
+          esac
+
+          changed="$(git -c core.quotepath=false diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          violations=""
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$role:$file" in
+              mechanics-story:pipeline/*|mechanics-story:NOW.md)
+                violations="${violations}${file}"$'\n'
+                ;;
+              visuals-assets:story/*|visuals-assets:staging/*|visuals-assets:NOW.md)
+                violations="${violations}${file}"$'\n'
+                ;;
+            esac
+          done <<< "$changed"
+
+          if [ -n "$violations" ]; then
+            echo "::error::Ownership boundary violation on branch '$HEAD_REF':"
+            printf '%s' "$violations"
+            exit 1
+          fi
+          echo "Ownership boundary check passed for branch '$HEAD_REF'."
+
+  godot-tests:
+    name: Godot 4.8 headless tests
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.8-stable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.8
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot-4.8-stable
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download Godot 4.8
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          godot_dir="${RUNNER_TEMP}/godot-4.8-stable"
+          mkdir -p "$godot_dir"
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -qo /tmp/godot.zip -d "$godot_dir"
+          rm -f /tmp/godot.zip
+          chmod +x "${godot_dir}/Godot_v${GODOT_VERSION}_linux.x86_64"
+
+      - name: Run headless test suite
+        run: sh tests/run_all.sh "${RUNNER_TEMP}/godot-4.8-stable/Godot_v${GODOT_VERSION}_linux.x86_64"
