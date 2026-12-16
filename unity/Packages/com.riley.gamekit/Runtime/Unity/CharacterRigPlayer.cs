@@ -11,6 +11,7 @@ namespace GameKit.Unity
         public string IdleClip = "idle";
         public string WalkClip = "walk";
         public float MoveThreshold = 0.08f;
+        public bool RandomizeStartPhase = true;
 
         private Animation _anim;
         private Vector3 _lastPos;
@@ -20,7 +21,7 @@ namespace GameKit.Unity
         {
             _anim = GetComponentInChildren<Animation>();
             _lastPos = transform.position;
-            PlayClip(IdleClip);
+            PlayClip(IdleClip, true);
         }
 
         private void LateUpdate()
@@ -32,31 +33,50 @@ namespace GameKit.Unity
             float speed = delta.magnitude / dt;
             _lastPos = transform.position;
 
-            PlayClip(speed > MoveThreshold ? WalkClip : IdleClip);
+            PlayClip(speed > MoveThreshold ? WalkClip : IdleClip, false);
         }
 
         public void PlayClip(string clipName)
         {
+            PlayClip(clipName, false);
+        }
+
+        private void PlayClip(string clipName, bool initial)
+        {
             if (_anim == null || string.IsNullOrEmpty(clipName) || _current == clipName)
                 return;
-            if (_anim.GetClip(clipName) != null)
+
+            AnimationState target = FindState(clipName);
+            if (target == null) return;
+
+            target.wrapMode = WrapMode.Loop;
+            if (initial && RandomizeStartPhase && target.length > 0.05f)
             {
-                _anim.CrossFade(clipName, 0.15f);
-                _current = clipName;
-                return;
+                float hash = Mathf.Abs(Mathf.Sin(transform.position.x * 12.9898f + transform.position.z * 78.233f));
+                target.time = (hash % 1f) * target.length;
+                _anim.Play(target.name);
             }
-            // Fallback: case-insensitive / -loop suffix match
+            else
+            {
+                _anim.CrossFade(target.name, 0.15f);
+            }
+            _current = clipName;
+        }
+
+        private AnimationState FindState(string clipName)
+        {
+            AnimationState direct = _anim[clipName];
+            if (direct != null) return direct;
+
+            string want = clipName.ToLowerInvariant();
+            string wantLoop = want + "-loop";
             foreach (AnimationState state in _anim)
             {
                 string n = state.name.ToLowerInvariant();
-                if (n == clipName.ToLowerInvariant() || n == clipName.ToLowerInvariant() + "-loop")
-                {
-                    state.wrapMode = WrapMode.Loop;
-                    _anim.CrossFade(state.name, 0.15f);
-                    _current = clipName;
-                    return;
-                }
+                if (n == want || n == wantLoop || n.Contains(want))
+                    return state;
             }
+            return null;
         }
     }
 }

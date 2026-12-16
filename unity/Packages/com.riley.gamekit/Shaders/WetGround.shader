@@ -13,6 +13,7 @@ Shader "GameKit/WetGround"
         _UseAlbedo ("Use Albedo", Float) = 0
         _UseNormal ("Use Normal", Float) = 0
         _UseOrm ("Use ORM", Float) = 0
+        _NormalStrength ("Normal Strength", Range(0, 2)) = 0.85
     }
 
     SubShader
@@ -52,6 +53,7 @@ Shader "GameKit/WetGround"
                 float _UseAlbedo;
                 float _UseNormal;
                 float _UseOrm;
+                float _NormalStrength;
             CBUFFER_END
 
             struct Attributes
@@ -103,7 +105,8 @@ Shader "GameKit/WetGround"
                 float2 slope = float2(grit, -grit) * 0.12;
                 if (_UseNormal > 0.5)
                 {
-                    slope += SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, uv).rg * 2.0 - 1.0;
+                    float3 nTex = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, uv));
+                    slope += nTex.xy * _NormalStrength;
                 }
                 n.xz += slope * (1.0 - pool);
                 n = normalize(n);

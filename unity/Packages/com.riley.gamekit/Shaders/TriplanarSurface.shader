@@ -13,6 +13,7 @@ Shader "GameKit/TriplanarSurface"
         _UseAlbedo ("Use Albedo", Float) = 0
         _UseNormal ("Use Normal", Float) = 0
         _UseOrm ("Use ORM", Float) = 0
+        _NormalStrength ("Normal Strength", Range(0, 2)) = 0.85
     }
 
     SubShader
@@ -52,6 +53,7 @@ Shader "GameKit/TriplanarSurface"
                 float _UseAlbedo;
                 float _UseNormal;
                 float _UseOrm;
+                float _NormalStrength;
             CBUFFER_END
 
             struct Attributes
@@ -113,9 +115,12 @@ Shader "GameKit/TriplanarSurface"
                 float3 slope = float3(grit, -grain, grain - grit) * _Detail * 0.32;
                 if (_UseNormal > 0.5)
                 {
-                    slope.zy += (SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.zy).rg * 2.0 - 1.0) * w.x;
-                    slope.xz += (SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.xz).rg * 2.0 - 1.0) * w.y;
-                    slope.xy += (SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.xy).rg * 2.0 - 1.0) * w.z;
+                    float3 nx = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.zy));
+                    float3 ny = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.xz));
+                    float3 nz = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.xy));
+                    slope.zy += nx.xy * w.x * _NormalStrength;
+                    slope.xz += ny.xy * w.y * _NormalStrength;
+                    slope.xy += nz.xy * w.z * _NormalStrength;
                 }
                 n = normalize(n + slope - n * dot(n, slope));
 

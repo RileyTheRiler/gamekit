@@ -29,7 +29,6 @@ namespace GameKit.Unity
 
         private float _previousTimeScale = 1f;
         private string _selectedSection = "My Notes";
-        private string _selectedEntryKey = "general";
         private Vector2 _scroll;
         private GUIStyle _panelStyle;
         private GUIStyle _headerStyle;
@@ -192,16 +191,10 @@ namespace GameKit.Unity
             foreach (var sec in journal.Sections.Keys)
             {
                 if (GUILayout.Button(sec, GUILayout.Height(28f)))
-                {
                     _selectedSection = sec;
-                    _selectedEntryKey = "";
-                }
             }
             if (GUILayout.Button("My Notes", GUILayout.Height(28f)))
-            {
                 _selectedSection = "My Notes";
-                _selectedEntryKey = "general";
-            }
             GUILayout.EndHorizontal();
 
             _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(260f));
