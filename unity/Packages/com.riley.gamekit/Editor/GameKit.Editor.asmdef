@@ -3,7 +3,8 @@
   "rootNamespace": "GameKit.Editor",
   "references": [
     "GameKit.Core",
-    "GameKit.Runtime"
+    "GameKit.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
   ],
   "includePlatforms": [
     "Editor"

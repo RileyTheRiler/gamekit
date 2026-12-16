@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using GameKit.Core;
+using GameKit.Editor;
 using GameKit.Unity;
 using NUnit.Framework;
 using UnityEngine;
@@ -119,7 +121,7 @@ namespace GameKit.Tests
         }
 
         [Test]
-        public void MoodPresets_AppliesAllFourPalettes()
+        public void MoodPresets_AppliesAllFourPalettesAndVolume()
         {
             var go = new GameObject("MoodTest");
             try
@@ -130,6 +132,8 @@ namespace GameKit.Tests
                     mood.BlendTo(name, 0f);
                     Assert.IsTrue(RenderSettings.fog);
                     Assert.Greater(RenderSettings.fogDensity, 0f);
+                    Assert.IsNotNull(mood.PostVolume);
+                    Assert.IsNotNull(mood.PostVolume.sharedProfile);
                 }
             }
             finally
@@ -206,6 +210,28 @@ namespace GameKit.Tests
                 Time.timeScale = savedScale;
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        [Test]
+        public void AssetCheck_ValidatesGoodAndRejectsBrokenGlbFixtures()
+        {
+            var ok = AssetCheck.CheckAsset("Assets/Fixtures/figure_ok.glb");
+            Assert.IsTrue(ok.Passed, "figure_ok.glb failed: " + string.Join("; ", ok.Errors));
+
+            var crate = AssetCheck.CheckAsset("Assets/Fixtures/crate_ok.glb", new AssetCheck.Rules { IsProp = true });
+            Assert.IsTrue(crate.Passed, "crate_ok.glb failed: " + string.Join("; ", crate.Errors));
+
+            var badBone = AssetCheck.CheckAsset("Assets/Fixtures/figure_bad_bone.glb");
+            Assert.IsFalse(badBone.Passed);
+            Assert.IsTrue(badBone.Errors.Any(e => e.Contains("missing required bone")), string.Join("; ", badBone.Errors));
+
+            var giant = AssetCheck.CheckAsset("Assets/Fixtures/figure_giant.glb");
+            Assert.IsFalse(giant.Passed);
+            Assert.IsTrue(giant.Errors.Any(e => e.Contains("height")), string.Join("; ", giant.Errors));
+
+            var floating = AssetCheck.CheckAsset("Assets/Fixtures/figure_floating.glb");
+            Assert.IsFalse(floating.Passed);
+            Assert.IsTrue(floating.Errors.Any(e => e.Contains("floor tolerance")), string.Join("; ", floating.Errors));
         }
     }
 }

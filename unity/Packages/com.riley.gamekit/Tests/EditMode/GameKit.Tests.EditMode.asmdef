@@ -4,6 +4,8 @@
   "references": [
     "GameKit.Core",
     "GameKit.Runtime",
+    "GameKit.Editor",
+    "Unity.RenderPipelines.Core.Runtime",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],
