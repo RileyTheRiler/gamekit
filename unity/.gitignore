@@ -1,0 +1,25 @@
+# Unity generated folders and IDE artifacts
+StarterProject/Library/
+StarterProject/Temp/
+StarterProject/Obj/
+StarterProject/Build/
+StarterProject/Builds/
+StarterProject/Logs/
+StarterProject/UserSettings/
+StarterProject/MemoryCaptures/
+StarterProject/Recordings/
+StarterProject/*.csproj
+StarterProject/*.sln
+StarterProject/*.user
+StarterProject/*.unityproj
+StarterProject/*.pidb
+StarterProject/*.booproj
+StarterProject/*.svd
+StarterProject/*.pdb
+StarterProject/*.mdb
+StarterProject/*.opendb
+StarterProject/*.VC.db
+StarterProject/.vs/
+StarterProject/.vsconfig
+Tests.DotNet/bin/
+Tests.DotNet/obj/

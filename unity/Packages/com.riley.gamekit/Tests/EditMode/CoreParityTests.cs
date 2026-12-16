@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using GameKit.Core;
+using GameKit.Unity;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace GameKit.Tests
 {
@@ -75,13 +77,67 @@ namespace GameKit.Tests
             var b = new ActivityPicker(14);
             var pair = new List<Dictionary<string, object>>
             {
-                new Dictionary<string, object> { ["id"] = "a" },
-                new Dictionary<string, object> { ["id"] = "b" }
+                new Dictionary<string, object> { { "id", "a" } },
+                new Dictionary<string, object> { { "id", "b" } }
             };
             var pickA = a.Choose("work", pair);
             var pickB = b.Choose("work", pair);
             Assert.AreEqual(pickA["id"], pickB["id"]);
             Assert.AreNotEqual(pickA["id"], a.Choose("work", pair)["id"]);
+        }
+
+        [Test]
+        public void WalkArea_PlansAroundObstacleAndPullsStraight()
+        {
+            var go = new GameObject("WalkTest");
+            try
+            {
+                var walk = go.AddComponent<WalkArea>();
+                walk.Limits = new Rect(-5f, -5f, 10f, 10f);
+                walk.Obstacles.Add(new Rect(-1f, -1f, 2f, 2f));
+
+                // Open diagonal pulls straight to 1 waypoint
+                Assert.IsTrue(walk.PlanTo(new Vector3(-3f, 0f, -3f), new Vector3(3f, 0f, -3f)));
+                Assert.AreEqual(1, walk.Path.Count);
+
+                // Blocked straight line plans around obstacle with clear segments
+                Vector3 from = new Vector3(-3f, 0f, 0f);
+                Vector3 to = new Vector3(3f, 0f, 0f);
+                Assert.IsFalse(walk.ClearLine(from, to));
+                Assert.IsTrue(walk.PlanTo(from, to));
+                Assert.GreaterOrEqual(walk.Path.Count, 2);
+
+                Vector3 prev = from;
+                for (int i = 0; i < walk.Path.Count; i++)
+                {
+                    Assert.IsTrue(walk.ClearLine(prev, walk.Path[i]), "segment " + i + " blocked");
+                    prev = walk.Path[i];
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void MoodPresets_AppliesAllFourPalettes()
+        {
+            var go = new GameObject("MoodTest");
+            try
+            {
+                var mood = go.AddComponent<MoodPresets>();
+                foreach (string name in new[] { "golden_hour", "overcast_rain", "moonlit_night", "warm_interior" })
+                {
+                    mood.BlendTo(name, 0f);
+                    Assert.IsTrue(RenderSettings.fog);
+                    Assert.Greater(RenderSettings.fogDensity, 0f);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 }
