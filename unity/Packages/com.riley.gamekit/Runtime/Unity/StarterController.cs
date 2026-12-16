@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using GameKit.Core;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
@@ -8,32 +9,48 @@ using UnityEngine.InputSystem;
 namespace GameKit.Unity
 {
     /// <summary>
-    /// Minimal starter scene controller: WASD/arrow or click-floor movement via WalkArea,
-    /// story choices via StoryRunner + DialogueBox, and M key to cycle URP MoodPresets.
+    /// Playable starter controller: WalkArea (WASD/arrows/click floor), StoryRunner + DialogueBox,
+    /// CameraMoves ease-follow, MoodPresets cycling (M), and PauseMenu (Esc) with rotating SaveSlots + Journal.
     /// </summary>
     public sealed class StarterController : MonoBehaviour
     {
         public WalkArea WalkArea;
         public Transform Actor;
+        public Transform CameraRig;
         public MoodPresets Mood;
         public DialogueBox Dialogue;
+        public PauseMenu Pause;
         public TextAsset StoryJsonAsset;
 
+        public Vector3 CameraOffset = new Vector3(0f, 5.2f, -6.8f);
+
         private StoryRunner _runner;
+        private Journal _journal;
         private readonly string[] _moodNames = { "golden_hour", "overcast_rain", "moonlit_night", "warm_interior" };
         private int _moodIndex;
 
         private void Start()
         {
+            _journal = new Journal();
+            _journal.Put("Places", "door", "The Keeper's Door", "A wet stone courtyard lit by a steady lamp.");
+
             if (Dialogue != null)
             {
                 Dialogue.ChoiceSelected += OnChoiceSelected;
                 UpdateHint();
             }
 
+            if (Pause != null)
+            {
+                Pause.JournalProvider = () => _journal;
+                Pause.DescribeSlot = DescribeSlot;
+                Pause.SaveRequested += OnSaveSlot;
+                Pause.LoadRequested += OnLoadSlot;
+            }
+
             if (StoryJsonAsset != null && Dialogue != null)
             {
-                _runner = new StoryRunner();
+                _runner = new StoryRunner { StoryName = "gamekit_starter" };
                 _runner.StateInputs = new List<string> { "hour", "mood", "items", "shown" };
                 if (_runner.LoadStoryText(StoryJsonAsset.text, StoryJsonAsset.name))
                 {
@@ -55,17 +72,106 @@ namespace GameKit.Unity
         private void OnDestroy()
         {
             if (Dialogue != null) Dialogue.ChoiceSelected -= OnChoiceSelected;
+            if (Pause != null)
+            {
+                Pause.SaveRequested -= OnSaveSlot;
+                Pause.LoadRequested -= OnLoadSlot;
+            }
         }
 
         private void OnChoiceSelected(int index)
         {
             if (_runner == null || Dialogue == null) return;
+            if (Pause != null && Pause.IsOpen) return;
             var view = _runner.Choose(_runner.State, index);
             Dialogue.ShowView(view, "GameKit Starter");
+            if (_runner.Has("metKeeper"))
+                _journal.Put("People", "keeper", "The Keeper", "The keeper recognized you at the door.");
+            SaveToSlot(0); // autosave
+        }
+
+        private SaveSlot SlotFor(int index)
+        {
+            string dir = Path.Combine(Application.persistentDataPath, "GameKitStarterSaves");
+            Directory.CreateDirectory(dir);
+            return new SaveSlot(Path.Combine(dir, "slot_" + index + "."));
+        }
+
+        private string DescribeSlot(int index)
+        {
+            string text = SlotFor(index).LoadText();
+            if (string.IsNullOrEmpty(text)) return "";
+            object parsed;
+            string err;
+            if (!StoryJson.TryParse(text, out parsed, out err)) return "Saved";
+            var d = parsed as Dictionary<string, object>;
+            if (d != null && d.TryGetValue("state", out object stObj) && stObj is Dictionary<string, object> st)
+            {
+                string node = st.ContainsKey("node") ? StoryJson.FormatValue(st["node"]) : "?";
+                string hour = st.ContainsKey("hour") ? StoryJson.FormatValue(st["hour"]) : "?";
+                return "Node: " + node + " (hour " + hour + ")";
+            }
+            return "Saved";
+        }
+
+        private bool SaveToSlot(int index)
+        {
+            if (_runner == null) return false;
+            var extra = new Dictionary<string, object>
+            {
+                { "journal", _journal.Snapshot() },
+                { "moodIndex", (long)_moodIndex },
+                { "posX", Actor != null ? (double)Actor.position.x : 0.0 },
+                { "posZ", Actor != null ? (double)Actor.position.z : -3.0 }
+            };
+            return SlotFor(index).SaveText(_runner.ToSave(extra));
+        }
+
+        private void OnSaveSlot(int index)
+        {
+            bool ok = SaveToSlot(index);
+            if (Pause != null) Pause.Home(ok ? ("Saved to Slot " + index + ".") : "Save failed.");
+        }
+
+        private void OnLoadSlot(int index)
+        {
+            if (_runner == null) return;
+            string text = SlotFor(index).LoadText();
+            if (string.IsNullOrEmpty(text))
+            {
+                if (Pause != null) Pause.StatusMessage = "Slot is empty.";
+                return;
+            }
+            var extra = _runner.FromSave(text);
+            if (extra == null)
+            {
+                if (Pause != null) Pause.StatusMessage = "Could not load save.";
+                return;
+            }
+            if (extra.TryGetValue("journal", out object jObj) && jObj is Dictionary<string, object> jDict)
+                _journal.Restore(jDict);
+            if (extra.TryGetValue("moodIndex", out object mObj) && Mood != null)
+            {
+                _moodIndex = (int)(StoryJson.AsLong(mObj) % _moodNames.Length);
+                Mood.BlendTo(_moodNames[_moodIndex], 0.4f);
+                UpdateHint();
+            }
+            if (Actor != null && extra.ContainsKey("posX") && extra.ContainsKey("posZ"))
+            {
+                Actor.position = new Vector3(
+                    (float)StoryJson.AsDouble(extra["posX"]),
+                    Actor.position.y,
+                    (float)StoryJson.AsDouble(extra["posZ"]));
+            }
+            if (Dialogue != null && _runner.State.TryGetValue("view", out object vObj) && vObj is Dictionary<string, object> view)
+                Dialogue.ShowView(view, "GameKit Starter");
+            if (Pause != null) Pause.Close();
         }
 
         private void Update()
         {
+            if (Pause != null && Pause.IsOpen) return;
+
             if (Mood != null && WasCycleMoodPressed())
             {
                 _moodIndex = (_moodIndex + 1) % _moodNames.Length;
@@ -73,31 +179,31 @@ namespace GameKit.Unity
                 UpdateHint();
             }
 
-            if (WalkArea == null || Actor == null) return;
-
-            if (WasPrimaryClickPressed())
+            if (WalkArea != null && Actor != null)
             {
-                var cam = Camera.main;
-                if (cam != null)
+                if (WasPrimaryClickPressed())
                 {
-                    Ray ray = cam.ScreenPointToRay(GetPointerPosition());
-                    RaycastHit hit;
-                    if (Physics.Raycast(ray, out hit, 100f) && hit.collider.name == "Floor")
+                    var cam = Camera.main;
+                    if (cam != null)
                     {
-                        WalkArea.PlanTo(Actor.position, hit.point);
+                        Ray ray = cam.ScreenPointToRay(GetPointerPosition());
+                        RaycastHit hit;
+                        if (Physics.Raycast(ray, out hit, 100f) && hit.collider.name == "Floor")
+                            WalkArea.PlanTo(Actor.position, hit.point);
                     }
                 }
+                WalkArea.MoveActor(Actor, GetMoveInput(), Time.deltaTime);
             }
 
-            Vector2 move = GetMoveInput();
-            WalkArea.MoveActor(Actor, move, Time.deltaTime);
+            if (CameraRig != null && Actor != null)
+                CameraMoves.Follow(CameraRig, Actor.position + Vector3.up * 0.8f, CameraOffset, Time.deltaTime);
         }
 
         private void UpdateHint()
         {
             if (Dialogue == null) return;
             Dialogue.SetStatusHint(
-                "WASD/Arrows or Click Floor to walk | 1-9 Choose | M Mood: " + _moodNames[_moodIndex]);
+                "WASD/Click Floor walk | 1-9 Choose | M Mood: " + _moodNames[_moodIndex] + " | Esc Pause/Save/Journal");
         }
 
         private static bool WasCycleMoodPressed()

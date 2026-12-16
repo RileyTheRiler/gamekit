@@ -9,6 +9,6 @@ kit="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$dest/addons/gamekit" "$dest/assets"
 cp -r "$kit/starter/." "$dest/"
 for f in "$kit"/*; do
-  case "$(basename "$f")" in starter|new_game.sh) ;; *) cp -r "$f" "$dest/addons/gamekit/" ;; esac
+  case "$(basename "$f")" in starter|new_game.sh|unity) ;; *) cp -r "$f" "$dest/addons/gamekit/" ;; esac
 done
 echo "Made $dest. Open it in Godot 4.8, or tell an AI: read AGENTS.md in $dest."

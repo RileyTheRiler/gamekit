@@ -18,11 +18,12 @@ namespace GameKit.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // URP-safe Lit shader fallback
-            Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material floorMat = CreateMaterial("Assets/Materials/Floor.mat", litShader, new Color(0.28f, 0.30f, 0.33f, 1f), 0.25f);
-            Material blockMat = CreateMaterial("Assets/Materials/Block.mat", litShader, new Color(0.62f, 0.56f, 0.49f, 1f), 0.15f);
-            Material actorMat = CreateMaterial("Assets/Materials/Actor.mat", litShader, new Color(0.24f, 0.56f, 0.72f, 1f), 0.35f);
+            var lib = new MaterialLibrary();
+            Material floorMat = SaveMaterial("Assets/Materials/WetStoneFloor.mat", lib.Get("wet_stone"));
+            Material stoneMat = SaveMaterial("Assets/Materials/TriplanarStone.mat", lib.Get("stone"));
+            Material woodMat = SaveMaterial("Assets/Materials/TriplanarWood.mat", lib.Get("wood"));
+            Material foliageMat = SaveMaterial("Assets/Materials/FoliageSway.mat", lib.Get("foliage"));
+            Material actorMat = SaveMaterial("Assets/Materials/ActorMetal.mat", lib.Get("metal"));
 
             // Mood lighting (golden_hour URP preset)
             var moodGo = new GameObject("MoodPresets");
@@ -36,11 +37,10 @@ namespace GameKit.Editor
             cam.fieldOfView = 45f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.28f, 0.43f, 0.62f, 1f);
-            camGo.transform.position = new Vector3(0f, 5.5f, -7.5f);
-            camGo.transform.LookAt(Vector3.zero);
+            CameraMoves.Shot(camGo.transform, new Vector3(0f, 5.2f, -9.8f), new Vector3(0f, 0.8f, -3f));
             camGo.AddComponent<AudioListener>();
 
-            // 10m floor + two obstacle blocks
+            // 10m wet stone floor + triplanar stone & wood obstacle blocks
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Floor";
             floor.transform.position = Vector3.zero;
@@ -48,14 +48,37 @@ namespace GameKit.Editor
             ApplyMaterial(floor, floorMat);
 
             var blockA = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            blockA.name = "BlockA";
+            blockA.name = "StoneBlock";
             blockA.transform.position = new Vector3(-2f, 0.5f, 1f);
-            ApplyMaterial(blockA, blockMat);
+            ApplyMaterial(blockA, stoneMat);
 
             var blockB = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            blockB.name = "BlockB";
+            blockB.name = "WoodBlock";
             blockB.transform.position = new Vector3(2f, 0.5f, -1f);
-            ApplyMaterial(blockB, blockMat);
+            ApplyMaterial(blockB, woodMat);
+
+            // Decorative swaying foliage tufts along the courtyard border
+            var foliageRoot = new GameObject("Foliage");
+            Vector3[] tuftSpots =
+            {
+                new Vector3(-4.2f, 0.4f, 4.1f),
+                new Vector3(-3.5f, 0.35f, 4.3f),
+                new Vector3(3.9f, 0.4f, 4.0f),
+                new Vector3(4.3f, 0.35f, 3.3f),
+                new Vector3(-4.3f, 0.35f, -3.6f),
+                new Vector3(4.2f, 0.4f, -3.8f)
+            };
+            for (int i = 0; i < tuftSpots.Length; i++)
+            {
+                var tuft = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                tuft.name = "Tuft_" + i;
+                tuft.transform.SetParent(foliageRoot.transform, false);
+                tuft.transform.position = tuftSpots[i];
+                tuft.transform.localScale = new Vector3(0.7f, 0.8f, 1f);
+                tuft.transform.rotation = Quaternion.Euler(0f, i * 37f, 0f);
+                Object.DestroyImmediate(tuft.GetComponent<Collider>());
+                ApplyMaterial(tuft, foliageMat);
+            }
 
             // WalkArea with obstacle footprints
             var walkGo = new GameObject("WalkArea");
@@ -64,20 +87,23 @@ namespace GameKit.Editor
             walk.Obstacles.Add(new Rect(-2.7f, 0.3f, 1.4f, 1.4f));
             walk.Obstacles.Add(new Rect(1.3f, -1.7f, 1.4f, 1.4f));
 
-            // Stand-in actor capsule (height 2m -> center at y=1)
+            // Stand-in actor capsule
             var actor = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             actor.name = "PlayerStandIn";
             actor.transform.position = new Vector3(0f, 1f, -3f);
             ApplyMaterial(actor, actorMat);
 
-            // Dialogue + Controller
+            // Dialogue + PauseMenu + Controller
             var controllerGo = new GameObject("StarterController");
             var dialogue = controllerGo.AddComponent<DialogueBox>();
+            var pause = controllerGo.AddComponent<PauseMenu>();
             var controller = controllerGo.AddComponent<StarterController>();
             controller.WalkArea = walk;
             controller.Actor = actor.transform;
+            controller.CameraRig = camGo.transform;
             controller.Mood = mood;
             controller.Dialogue = dialogue;
+            controller.Pause = pause;
 
             var storyAsset = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/story.json");
             if (storyAsset != null)
@@ -92,17 +118,21 @@ namespace GameKit.Editor
             Debug.Log("GameKitStarterBuilder: built " + scenePath);
         }
 
-        private static Material CreateMaterial(string assetPath, Shader shader, Color color, float smoothness)
+        private static Material SaveMaterial(string assetPath, Material mat)
         {
+            if (mat == null) return null;
             Directory.CreateDirectory(Path.GetDirectoryName(assetPath));
             var existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
-            if (existing != null) return existing;
-            var mat = new Material(shader);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-            else mat.color = color;
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-            AssetDatabase.CreateAsset(mat, assetPath);
-            return mat;
+            if (existing != null)
+            {
+                existing.shader = mat.shader;
+                existing.CopyPropertiesFromMaterial(mat);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+            var clone = new Material(mat);
+            AssetDatabase.CreateAsset(clone, assetPath);
+            return clone;
         }
 
         private static void ApplyMaterial(GameObject go, Material mat)

@@ -96,11 +96,9 @@ namespace GameKit.Tests
                 walk.Limits = new Rect(-5f, -5f, 10f, 10f);
                 walk.Obstacles.Add(new Rect(-1f, -1f, 2f, 2f));
 
-                // Open diagonal pulls straight to 1 waypoint
                 Assert.IsTrue(walk.PlanTo(new Vector3(-3f, 0f, -3f), new Vector3(3f, 0f, -3f)));
                 Assert.AreEqual(1, walk.Path.Count);
 
-                // Blocked straight line plans around obstacle with clear segments
                 Vector3 from = new Vector3(-3f, 0f, 0f);
                 Vector3 to = new Vector3(3f, 0f, 0f);
                 Assert.IsFalse(walk.ClearLine(from, to));
@@ -136,6 +134,76 @@ namespace GameKit.Tests
             }
             finally
             {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void MaterialLibrary_LoadsAllGameKitUrpShaders()
+        {
+            var lib = new MaterialLibrary();
+            var wet = lib.Get("wet_stone");
+            var stone = lib.Get("stone");
+            var wood = lib.Get("wood");
+            var plaster = lib.Get("plaster");
+            var foliage = lib.Get("foliage");
+            var metal = lib.Get("metal");
+
+            Assert.IsNotNull(wet);
+            Assert.AreEqual("GameKit/WetGround", wet.shader.name);
+            Assert.AreEqual("GameKit/TriplanarSurface", stone.shader.name);
+            Assert.AreEqual("GameKit/TriplanarSurface", wood.shader.name);
+            Assert.AreEqual("GameKit/TriplanarSurface", plaster.shader.name);
+            Assert.AreEqual("GameKit/FoliageSway", foliage.shader.name);
+            Assert.IsNotNull(metal);
+            Assert.AreSame(stone, lib.Get("stone"), "unmodified preset should be cached");
+        }
+
+        [Test]
+        public void CameraMoves_ShotAndFollowMoveTowardTarget()
+        {
+            var go = new GameObject("CamTest");
+            try
+            {
+                CameraMoves.Shot(go.transform, new Vector3(0f, 5f, -8f), Vector3.zero);
+                Assert.AreEqual(new Vector3(0f, 5f, -8f), go.transform.position);
+                Assert.Greater(Vector3.Dot(go.transform.forward, (Vector3.zero - go.transform.position).normalized), 0.99f);
+
+                Vector3 before = go.transform.position;
+                CameraMoves.Follow(go.transform, new Vector3(4f, 0f, 2f), new Vector3(0f, 5f, -8f), 0.25f);
+                Assert.Greater(go.transform.position.x, before.x);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PauseMenu_TogglesTimeScaleAndPagesCleanly()
+        {
+            float savedScale = Time.timeScale;
+            var go = new GameObject("PauseTest");
+            try
+            {
+                Time.timeScale = 1f;
+                var menu = go.AddComponent<PauseMenu>();
+                menu.Open("journal");
+                Assert.IsTrue(menu.IsOpen);
+                Assert.AreEqual("journal", menu.Page);
+                Assert.AreEqual(0f, Time.timeScale);
+
+                menu.Home("Saved");
+                Assert.AreEqual("home", menu.Page);
+                Assert.AreEqual("Saved", menu.StatusMessage);
+
+                menu.Close();
+                Assert.IsFalse(menu.IsOpen);
+                Assert.AreEqual(1f, Time.timeScale);
+            }
+            finally
+            {
+                Time.timeScale = savedScale;
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
