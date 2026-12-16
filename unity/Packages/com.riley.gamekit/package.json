@@ -1,0 +1,13 @@
+{
+  "name": "com.riley.gamekit",
+  "version": "0.3.0",
+  "displayName": "GameKit",
+  "description": "Game-neutral narrative, staging, save, and testing foundation for Riley's Unity 6 (URP) games.",
+  "unity": "6000.0",
+  "author": {
+    "name": "Riley"
+  },
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "17.7.0"
+  }
+}
