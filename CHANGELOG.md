@@ -12,8 +12,15 @@ else keeps working story files, saves and scenes across minor versions.
 - `tests/walk_area_test.gd` walks 45, 90 and 180 degree corners, a zigzag and a planned route
   round a block at 60 Hz: every moving tick within 15 degrees of facing, never in a block,
   arrives, and two runs match exactly. Fixes the `mechanics_lab_test.gd` tick-30 facing failure.
+- `plan_to()` pulls the grid route straight with `clear_line()` (farthest visible point from
+  `from`, then from each kept point), so open floor gives one straight leg instead of a grid
+  staircase that made the actor stop at every kink. Routes still bend at blocks, and every kept
+  leg passes `clear_line()`. `_pace()` returns full speed when `turn_gate` is 0 or less.
+- `tests/walk_area_test.gd` also walks a 4.14 m open diagonal: no kinks over `turn_gate`, done
+  in 2.07 s at 60 Hz (old code: 21 kinked points, 4.18 s). The far-side route check now only
+  requires a path ending on the goal, since straight routes have fewer points.
 - Checked in the cloud with Godot 4.8 Linux headless: `tests/run_all.sh` 13/13 PASS
-  (`mechanics_lab` fixture max heading 11.88 degrees). The new tests fail on the old `main` code.
+  (`mechanics_lab` fixture max heading 11.91 degrees). The new tests fail on the old code.
 
 ## Unreleased (2026-12-14 UTC), iteration 3: mechanics laboratory draft
 
