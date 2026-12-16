@@ -22,7 +22,7 @@ namespace GameKit.Editor
 
             EditorSceneManager.OpenScene("Assets/Scenes/Starter.unity", OpenSceneMode.Single);
             var cam = Camera.main;
-            var mood = UnityEngine.Object.FindFirstObjectByType<MoodPresets>();
+            var mood = UnityEngine.Object.FindAnyObjectByType<MoodPresets>();
             if (cam == null || mood == null)
             {
                 Debug.LogError("GameKitVisualVerify: missing Main Camera or MoodPresets in Starter.unity");
