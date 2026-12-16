@@ -330,6 +330,20 @@ namespace GameKit.Core
                     case "ends_with": return args.Length > 0 && s.EndsWith(StoryJson.FormatValue(args[0]), StringComparison.Ordinal);
                     case "to_lower": return s.ToLowerInvariant();
                     case "to_upper": return s.ToUpperInvariant();
+                    case "replace":
+                        return args.Length >= 2
+                            ? s.Replace(StoryJson.FormatValue(args[0]), StoryJson.FormatValue(args[1]))
+                            : s;
+                    case "strip_edges": return s.Trim();
+                    case "substr":
+                    {
+                        if (args.Length == 0) return s;
+                        int start = Math.Max(0, (int)StoryJson.AsLong(args[0]));
+                        if (start >= s.Length) return "";
+                        if (args.Length == 1) return s.Substring(start);
+                        int len = Math.Max(0, Math.Min(s.Length - start, (int)StoryJson.AsLong(args[1])));
+                        return s.Substring(start, len);
+                    }
                 }
             }
             throw new EvalException("unknown method '" + method + "'");

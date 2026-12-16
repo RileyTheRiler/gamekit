@@ -406,7 +406,7 @@ namespace GameKit.Core
 
         // ---------- Effects ----------
 
-        private object Arg(List<object> op, int i, object it)
+        protected object Arg(List<object> op, int i, object it)
         {
             return i < op.Count ? Value(op[i], it) : null;
         }
@@ -663,7 +663,7 @@ namespace GameKit.Core
             return v;
         }
 
-        public Dictionary<string, object> Choose(Dictionary<string, object> s, int i)
+        public virtual Dictionary<string, object> Choose(Dictionary<string, object> s, int i)
         {
             State = s;
             string nodeId = StoryJson.FormatValue(State["node"]);
