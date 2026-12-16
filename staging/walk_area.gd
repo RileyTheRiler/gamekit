@@ -2,6 +2,8 @@ extends RefCounted
 ## Walkable floor for one place on the XZ plane: a bounding rectangle minus blocked rectangles.
 ## plan_to() finds a grid path around the blocks; move() walks an actor along that path, or by
 ## WASD/arrow keys when no path is set, turning it to face its way and playing "walk"/"idle".
+## On a sharp turn the actor turns on the spot first and only walks on once it faces within
+## `turn_gate` degrees of its way, so it never walks sideways.
 
 var limits := Rect2()
 var obstacles: Array[Rect2] = []
@@ -11,6 +13,11 @@ var cell := 0.2
 var region := Rect2i()
 var speed := 2.0
 var arrive := 0.055
+## Turning rate: the share of the remaining turn made per second (eased, frame-rate scaled).
+var turn := 9.0
+## Degrees between facing and the way to walk at which the actor stops to turn on the spot.
+## Below half of it the actor walks at full speed; between, it slows down evenly.
+var turn_gate := 12.0
 
 
 func clear(p: Vector3) -> bool:
@@ -115,7 +122,9 @@ func move(actor: Node3D, anim: AnimationPlayer, delta: float) -> bool:
 				dir += pair[2]
 		dir = dir.normalized()
 	if dir.length_squared() > 0.01:
-		var step := dir * delta * speed
+		var heading := atan2(dir.x, dir.z)
+		actor.rotation.y = lerp_angle(actor.rotation.y, heading, minf(1, delta * turn))
+		var step := dir * delta * speed * _pace(absf(rad_to_deg(angle_difference(actor.rotation.y, heading))))
 		if not path.is_empty():
 			# A block may have moved onto the route since it was planned: stop rather than walk through.
 			if not clear(actor.position + step):
@@ -130,9 +139,13 @@ func move(actor: Node3D, anim: AnimationPlayer, delta: float) -> bool:
 			actor.position.x += step.x
 		elif clear(actor.position + Vector3(0, 0, step.z)):
 			actor.position.z += step.z
-		actor.rotation.y = lerp_angle(actor.rotation.y, atan2(dir.x, dir.z), minf(1, delta * 9))
 		if anim.current_animation != "walk":
 			anim.play("walk", 0.2)
 	elif anim.current_animation != "idle":
 		anim.play("idle", 0.2)
 	return false
+
+
+## Share of full speed to walk at while facing `off` degrees away from the way to walk.
+func _pace(off: float) -> float:
+	return clampf((turn_gate - off) / (turn_gate * 0.5), 0.0, 1.0)
