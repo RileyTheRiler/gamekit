@@ -2,6 +2,8 @@ extends RefCounted
 ## Walkable floor for one place on the XZ plane: a bounding rectangle minus blocked rectangles.
 ## plan_to() finds a grid path around the blocks; move() walks an actor along that path, or by
 ## WASD/arrow keys when no path is set, turning it to face its way and playing "walk"/"idle".
+## On a sharp turn the actor turns on the spot first and only walks on once it faces within
+## `turn_gate` degrees of its way, so it never walks sideways.
 
 var limits := Rect2()
 var obstacles: Array[Rect2] = []
@@ -11,6 +13,12 @@ var cell := 0.2
 var region := Rect2i()
 var speed := 2.0
 var arrive := 0.055
+## Turning rate: the share of the remaining turn made per second (eased, frame-rate scaled).
+var turn := 9.0
+## Degrees between facing and the way to walk at which the actor stops to turn on the spot.
+## Below half of it the actor walks at full speed; between, it slows down evenly. 0 turns this
+## off (the actor never slows for a turn).
+var turn_gate := 12.0
 
 
 func clear(p: Vector3) -> bool:
@@ -39,7 +47,8 @@ func clear_line(a: Vector3, b: Vector3) -> bool:
 
 ## Plans a path from `from` to `to`. The grid is built only when asked, so blocks can change freely.
 ## Returns false, leaving `path` empty, when `to` is blocked or no route reaches it. Every
-## segment of a planned path, from `from` to `to`, passes clear_line().
+## segment of a planned path, from `from` to `to`, passes clear_line(), and the grid route is
+## pulled straight so the path bends only where a block is in the way.
 func plan_to(from: Vector3, to: Vector3) -> bool:
 	path.clear()
 	if not clear(to):
@@ -67,10 +76,29 @@ func plan_to(from: Vector3, to: Vector3) -> bool:
 	var route := grid.get_point_path(first, last)
 	if route.is_empty():
 		return false
+	var points := PackedVector3Array()
 	for point in route:
-		path.append(Vector3(point.x, 0, point.y))
-	path.append(to)
+		points.append(Vector3(point.x, 0, point.y))
+	points.append(to)
+	path = _pull(from, points)
 	return true
+
+
+## Drops grid points the actor can see past: from `from`, then from each kept point, keeps the
+## farthest point joined to it by a clear line. Open floor gives straight lines instead of grid
+## staircases, and routes bend only at real corners.
+func _pull(from: Vector3, points: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var at := from
+	var i := 0
+	while i < points.size():
+		var j := points.size() - 1
+		while j > i and not clear_line(at, points[j]):
+			j -= 1
+		out.append(points[j])
+		at = points[j]
+		i = j + 1
+	return out
 
 
 func _open(id: Vector2i) -> bool:
@@ -115,7 +143,9 @@ func move(actor: Node3D, anim: AnimationPlayer, delta: float) -> bool:
 				dir += pair[2]
 		dir = dir.normalized()
 	if dir.length_squared() > 0.01:
-		var step := dir * delta * speed
+		var heading := atan2(dir.x, dir.z)
+		actor.rotation.y = lerp_angle(actor.rotation.y, heading, minf(1, delta * turn))
+		var step := dir * delta * speed * _pace(absf(rad_to_deg(angle_difference(actor.rotation.y, heading))))
 		if not path.is_empty():
 			# A block may have moved onto the route since it was planned: stop rather than walk through.
 			if not clear(actor.position + step):
@@ -130,9 +160,15 @@ func move(actor: Node3D, anim: AnimationPlayer, delta: float) -> bool:
 			actor.position.x += step.x
 		elif clear(actor.position + Vector3(0, 0, step.z)):
 			actor.position.z += step.z
-		actor.rotation.y = lerp_angle(actor.rotation.y, atan2(dir.x, dir.z), minf(1, delta * 9))
 		if anim.current_animation != "walk":
 			anim.play("walk", 0.2)
 	elif anim.current_animation != "idle":
 		anim.play("idle", 0.2)
 	return false
+
+
+## Share of full speed to walk at while facing `off` degrees away from the way to walk.
+func _pace(off: float) -> float:
+	if turn_gate <= 0.0:
+		return 1.0
+	return clampf((turn_gate - off) / (turn_gate * 0.5), 0.0, 1.0)

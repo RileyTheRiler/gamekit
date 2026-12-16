@@ -3,6 +3,25 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-16 UTC): walk turn facing
+
+- `staging/walk_area.gd` `move()` turns the actor before stepping and scales the step by how far
+  it still faces off its way: full speed under 6 degrees, slowing evenly to a stop at 12
+  (`turn_gate`), so sharp corners turn on the spot instead of walking sideways. New optional
+  vars `turn` (9.0, the old rate) and `turn_gate` (12.0); existing APIs unchanged.
+- `tests/walk_area_test.gd` walks 45, 90 and 180 degree corners, a zigzag and a planned route
+  round a block at 60 Hz: every moving tick within 15 degrees of facing, never in a block,
+  arrives, and two runs match exactly. Fixes the `mechanics_lab_test.gd` tick-30 facing failure.
+- `plan_to()` pulls the grid route straight with `clear_line()` (farthest visible point from
+  `from`, then from each kept point), so open floor gives one straight leg instead of a grid
+  staircase that made the actor stop at every kink. Routes still bend at blocks, and every kept
+  leg passes `clear_line()`. `_pace()` returns full speed when `turn_gate` is 0 or less.
+- `tests/walk_area_test.gd` also walks a 4.14 m open diagonal: no kinks over `turn_gate`, done
+  in 2.07 s at 60 Hz (old code: 21 kinked points, 4.18 s). The far-side route check now only
+  requires a path ending on the goal, since straight routes have fewer points.
+- Checked in the cloud with Godot 4.8 Linux headless: `tests/run_all.sh` 13/13 PASS
+  (`mechanics_lab` fixture max heading 11.91 degrees). The new tests fail on the old code.
+
 ## Unreleased (2026-12-14 UTC), iteration 3: mechanics laboratory draft
 
 **Repository:** RileyTheRiler/gamekit; branch `kit-mechanics-3`, baseline PR 2 head
