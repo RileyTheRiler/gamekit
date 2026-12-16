@@ -1,37 +1,39 @@
 # gamekit: instructions for an AI starting a new game
 
-You are building one of Riley's games on gamekit, a reusable layer for Godot 4.8 (GDScript).
-Read this file first, then README.md for the module list. Common Dream 3D is the reference game
-built on the kit: https://github.com/RileyTheRiler/common-dream-3d (local copy:
-C:\Users\riley\Documents\common-dream-3d).
+You are building one of Riley's games on gamekit, a reusable game-neutral layer targeting
+**Unity 6 (`6000.7.0f1`, C#, URP `17.7.0`)** under `unity/Packages/com.riley.gamekit` (with the
+frozen Godot 4.8 v0.3.0 baseline kept at repo root as reference). Read `NOW.md` and `unity/README.md`
+first. Common Dream 3D is the reference game: https://github.com/RileyTheRiler/common-dream-3d
+(local copy: C:\Users\riley\Documents\common-dream-3d).
 
-## Start a new game
-1. Run `sh new_game.sh <new folder>` in the gamekit repo (https://github.com/RileyTheRiler/gamekit,
-   private), or `sh tools/kit/new_game.sh <new folder>` in Common Dream's repo. It copies the starter
-   project (`starter/`) and this kit into `<new folder>/addons/gamekit`. The starter opens in
-   Godot 4.8 to a floor, a walking stand-in (WASD or click) and a story box (number keys).
-2. Put game content outside `addons/`: story data in `data/`, scripts in `scripts/`, art in `assets/`.
-   Make shared changes in RileyTheRiler/gamekit, the master repository. Never copy a game's bundled kit back over the master.
-3. Use the kit's modules (README.md) instead of writing new versions of them.
-4. Check every step the way Common Dream does: seeded replays for story logic, windowed captures
-   for anything visual, and a commit per finished step with how it was checked. The kit's own
-   checks: `sh tests/run_all.sh <godot binary>` in the gamekit repo (about 5 s). Run
-   `runner.check_refs()` on a new story file before walking it.
+## Start a new Unity 6 (URP) game
+1. Copy `unity/StarterProject` (excluding `Library/`, `Temp/`, `Logs/`) or create a Unity 6 URP
+   project referencing `"com.riley.gamekit": "file:.../unity/Packages/com.riley.gamekit"` and
+   `"com.unity.cloud.gltfast": "6.21.0"` in `Packages/manifest.json`.
+2. Put game content inside the game's `Assets/` (`Assets/Data/`, `Assets/Scripts/`, `Assets/Art/`).
+   Make shared kit changes only in `RileyTheRiler/gamekit` (`unity/Packages/com.riley.gamekit/`).
+3. Keep pure story/simulation logic in `Runtime/Core/` (no UnityEngine references) so agents can
+   verify changes offline in ~1 s via `powershell -ExecutionPolicy Bypass -File unity/run_core_tests.ps1`,
+   and verify Unity runtime/shaders via `powershell -ExecutionPolicy Bypass -File unity/run_unity_tests.ps1`.
+4. Never hand-edit `.unity`, `.prefab`, or `.meta` YAML files — generate/wire scenes and materials
+   through C# Editor scripts in `Editor/` (e.g., `GameKitStarterBuilder.BuildStarterScene`).
+5. Prefer plain-text **URP HLSL shaders** (`Shaders/*.shader`) and code-driven UI over visual
+   Shader/VFX graphs so every change is cleanly diffable and reviewable.
 
 ## Rules
-- Spend nothing: free local tools only (Godot, Blender, local Hunyuan3D, free Mixamo), unless
-  Riley records a budget.
-- Nothing in `addons/gamekit/` may name a specific game's characters, places or rules.
-- Rigs use Mixamo names (Hips, Spine, Neck, Head, LeftArm/LeftForeArm/LeftHand, LeftUpLeg/LeftLeg ...)
-  or the kit autorig's names (LeftUpperArm/LeftLowerArm, LeftUpperLeg/LeftLowerLeg). The staging
-  scripts accept both. Check every new model with `testing/check_assets.gd` (testing/README.md).
-- Render movies windowed, never headless.
+- Spend nothing: free local tools and legally clean CC0/permissive assets only (Unity Personal,
+  Blender, local Hunyuan3D, free Mixamo, Poly Haven / ambientCG CC0), unless Riley records a budget.
+- Nothing in `unity/Packages/com.riley.gamekit/` (or legacy `addons/gamekit/`) may name a specific
+  game's characters, places, or rules.
+- Rigs use Mixamo / Unity Humanoid names or the kit autorig's names (`pipeline/README.md`). Record
+  provenance and license (`FILE.asset.json` or `asset_log.csv`) for every external asset.
+- Check every step with seeded replays for story logic, real Unity EditMode/PlayMode checks, and a
+  commit per finished step recording how it was checked.
 
-## Status (2026-12-14)
-Version 0.3.0: see CHANGELOG.md for what changed, the audit and the next task. Phase 2 draft is stacked on PR 2. Use the separate mechanics laboratory in testing/README.md; it requires a locally supplied second rig for acceptance. Do not merge, change production movement or advance to Phase 3 until the gate is met.
-
-## Status (2026-12-12)
-The kit is being split out of Common Dream one module at a time. Present now: the story runner core
-(`story/story_runner.gd`, format in `story/README.md`, check in `tests/story_runner_test.gd`),
-Mulberry32, `testing/story_walk.gd` (seeded coverage runs), in `staging/` the pose modifiers, `set_builder.gd`, `walk_area.gd` and `camera_moves.gd`, `ui/dialogue_box.gd`, and the character pipeline in `pipeline/` (sheet to rigged glb with `build_character.py`). Scene flow (`enter`, `choose`) is in the runner. Only the UI route
-runner is still in Common Dream; write a small windowed test per game until it arrives.
+## Status (2026-12-16)
+GameKit is transitioning to **Unity 6000.7.0f1 (URP 17.7.0)**. `com.riley.gamekit` ships verified
+`GameKit.Core` (`Mulberry32`, `StoryRunner`, `StoryExpression`, `StoryJson`, `SaveSlot`, `Journal`,
+`ActivityPicker`, `SocialMemory`, `StoryWalk`), `GameKit.Unity` (`WalkArea`, `CameraMoves`,
+`MoodPresets`, `MaterialLibrary`, `DialogueBox`, `PauseMenu`, `StarterController`), 3 URP HLSL
+shaders (`WetGround`, `TriplanarSurface`, `FoliageSway`), and `GameKitStarterBuilder`. Legacy Godot
+4.8 checks (`sh tests/run_all.sh <godot>`) remain green as the reference baseline.
