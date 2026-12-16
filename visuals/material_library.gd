@@ -56,7 +56,8 @@ func material(preset: String, maps: Dictionary = {}) -> Material:
 
 
 func _metal_maps(metal: StandardMaterial3D, maps: Dictionary) -> void:
-	metal.albedo_texture = maps.get("albedo")
+	if maps.get("albedo") is Texture2D:
+		metal.albedo_texture = maps.albedo
 	if maps.get("normal") is Texture2D:
 		metal.normal_enabled = true
 		metal.normal_texture = maps.normal

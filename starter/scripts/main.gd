@@ -5,9 +5,13 @@ extends "res://addons/gamekit/staging/set_builder.gd"
 
 const WalkArea := preload("res://addons/gamekit/staging/walk_area.gd")
 const Runner := preload("res://addons/gamekit/story/story_runner.gd")
+const MoodPresets := preload("res://addons/gamekit/visuals/mood_presets.gd")
+const MaterialLibrary := preload("res://addons/gamekit/visuals/material_library.gd")
 
 var area := WalkArea.new()
 var story := Runner.new()
+var mood: WorldEnvironment
+var materials := MaterialLibrary.new()
 var hero: Node3D
 var anim: AnimationPlayer
 var cam: Camera3D
@@ -17,12 +21,11 @@ var text: Label
 
 
 func _ready() -> void:
-	var sun := DirectionalLight3D.new()
-	add_child(sun)
-	sun.rotation_degrees = Vector3(-50, 30, 0)
-	box(self, Vector3(0, -0.05, 0), Vector3(10, 0.1, 10), Color("#4a5a4f"))
-	box(self, Vector3(1.5, 0.5, -1), Vector3(1, 1, 1), Color("#8a6a4a"))
-	box(self, Vector3(-2, 0.5, 1.5), Vector3(1.4, 1, 0.8), Color("#8a6a4a"))
+	mood = MoodPresets.new("golden_hour")
+	add_child(mood)
+	box(self, Vector3(0, -0.05, 0), Vector3(10, 0.1, 10), Color("#4a5a4f")).material_override = materials.material("wet_stone")
+	box(self, Vector3(1.5, 0.5, -1), Vector3(1, 1, 1), Color("#8a6a4a")).material_override = materials.material("stone")
+	box(self, Vector3(-2, 0.5, 1.5), Vector3(1.4, 1, 0.8), Color("#8a6a4a")).material_override = materials.material("wood")
 	area.limits = Rect2(-4.8, -4.8, 9.6, 9.6)
 	area.obstacles.append(Rect2(1.0, -1.5, 1.0, 1.0))
 	area.obstacles.append(Rect2(-2.7, 1.1, 1.4, 0.8))

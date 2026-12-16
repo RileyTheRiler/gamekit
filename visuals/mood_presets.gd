@@ -42,6 +42,7 @@ func _init(preset_name := "golden_hour", quality: Dictionary = {}) -> void:
 	environment.ssao_enabled = quality.get("ssao", true)
 	environment.ssil_enabled = quality.get("ssil", true)
 	environment.fog_enabled = quality.get("fog", true)
+	environment.fog_sky_affect = 0.25
 	environment.volumetric_fog_enabled = quality.get("volumetric_fog", false)
 	key.shadow_enabled = quality.get("shadows", true)
 	key.shadow_bias = 0.03
