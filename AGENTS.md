@@ -7,6 +7,9 @@ first. Common Dream 3D is the reference game: https://github.com/RileyTheRiler/c
 (local copy: C:\Users\riley\Documents\common-dream-3d).
 
 ## Start a new Unity 6 (URP) game
+0. Copy `templates/AGENTS.md` and `templates/NOW.md` to the new game's repo root and fill every
+   `{{...}}` placeholder (lanes, test commands, owner). Keep `templates/CLIP_DECONSTRUCTION.md` for
+   polish passes. These carry the team lanes, zero-trust verification and human-owned gates.
 1. Copy `unity/StarterProject` (excluding `Library/`, `Temp/`, `Logs/`) or create a Unity 6 URP
    project referencing `"com.riley.gamekit": "file:.../unity/Packages/com.riley.gamekit"` and
    `"com.unity.cloud.gltfast": "6.21.0"` in `Packages/manifest.json`.
@@ -27,6 +30,8 @@ first. Common Dream 3D is the reference game: https://github.com/RileyTheRiler/c
   game's characters, places, or rules.
 - Rigs use Mixamo / Unity Humanoid names or the kit autorig's names (`pipeline/README.md`). Record
   provenance and license (`FILE.asset.json` or `asset_log.csv`) for every external asset.
+- Edit `templates/` only with `sh tests/templates_test.sh` passing: it keeps them game-neutral and
+  NOW.md under 60 lines (it also runs inside `tests/run_all.sh`).
 - Check every step with seeded replays for story logic, real Unity EditMode/PlayMode checks, and a
   commit per finished step recording how it was checked.
 
