@@ -233,5 +233,134 @@ namespace GameKit.Tests
             Assert.IsFalse(floating.Passed);
             Assert.IsTrue(floating.Errors.Any(e => e.Contains("floor tolerance")), string.Join("; ", floating.Errors));
         }
+
+        [Test]
+        public void WalkArea_RendersGreenRedWalkmaskAndExportsPng()
+        {
+            var go = new GameObject("WalkmaskTest");
+            string pngPath = Path.Combine(Path.GetTempPath(), "gk_walkmask_" + Guid.NewGuid().ToString("N") + ".png");
+            try
+            {
+                var walk = go.AddComponent<WalkArea>();
+                walk.Limits = new Rect(-4f, -4f, 8f, 8f);
+                walk.Obstacles.Add(new Rect(-1f, -1f, 2f, 2f));
+                walk.Cell = 0.5f;
+
+                var tex = walk.RenderWalkmaskTexture(4, false, null);
+                try
+                {
+                    Assert.Greater(tex.width, 0);
+                    Assert.Greater(tex.height, 0);
+
+                    // Center pixel sits inside the (-1,-1,2,2) obstacle -> red dominant
+                    Color center = tex.GetPixel(tex.width / 2, tex.height / 2);
+                    Assert.Greater(center.r, center.g, "blocked center should be red");
+
+                    // Open corner cell -> green dominant
+                    Color open = tex.GetPixel(6, 6);
+                    Assert.Greater(open.g, open.r, "open floor should be green");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(tex);
+                }
+
+                walk.SetDebugOverlayVisible(true);
+                Assert.IsTrue(walk.ShowDebugOverlay);
+                Assert.IsNotNull(go.transform.Find("WalkmaskOverlay"));
+
+                walk.ExportWalkmaskPng(pngPath, 4, false, null);
+                Assert.IsTrue(File.Exists(pngPath));
+                byte[] bytes = File.ReadAllBytes(pngPath);
+                Assert.Greater(bytes.Length, 32);
+                Assert.AreEqual(0x89, bytes[0]);
+                Assert.AreEqual(0x50, bytes[1]);
+                Assert.AreEqual(0x4E, bytes[2]);
+                Assert.AreEqual(0x47, bytes[3]);
+            }
+            finally
+            {
+                if (File.Exists(pngPath)) File.Delete(pngPath);
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CastDirector_FacesNearbyPlayerSummonsToSeatsAndChecksIn()
+        {
+            var root = new GameObject("CastDirectorTest");
+            var player = new GameObject("Player");
+            var npcA = new GameObject("NpcA");
+            var npcB = new GameObject("NpcB");
+            try
+            {
+                var walk = root.AddComponent<WalkArea>();
+                walk.Limits = new Rect(-5f, -5f, 10f, 10f);
+                walk.Obstacles.Add(new Rect(-0.8f, -0.8f, 1.6f, 1.6f));
+                walk.Speed = 4.0f;
+
+                var mem = new SocialMemory();
+                mem.Enter("hall");
+                mem.LearnTopic("a", "signal");
+
+                var director = root.AddComponent<CastDirector>();
+                director.WalkArea = walk;
+                director.Player = player.transform;
+                director.Memory = mem;
+                director.AwarenessRadius = 3.5f;
+                director.CheckInRadius = 1.8f;
+
+                player.transform.position = new Vector3(-3f, 0f, -2f);
+                npcA.transform.position = new Vector3(-3f, 0f, -3.5f);
+                npcA.transform.rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+                npcB.transform.position = new Vector3(-2.1f, 0f, -3.5f);
+
+                director.Register("a", npcA.transform, new Vector3(-2.5f, 0f, 2.5f), true);
+                director.Register("b", npcB.transform, new Vector3(2.5f, 0f, 2.5f), true);
+
+                int checkInCount = 0;
+                director.CheckInOccurred += (x, y) => checkInCount++;
+
+                // Step idle: A should turn to face Player, and A+B should check in once and share "signal"
+                for (int i = 0; i < 40; i++)
+                    director.Step(0.05f);
+
+                Assert.AreEqual(1, checkInCount, "proximity check-in should fire exactly once per visit");
+                Assert.IsTrue(mem.KnowsTopic("b", "signal"), "organic check-in should spread topic to b");
+
+                Vector3 toPlayer = (player.transform.position - npcA.transform.position).normalized;
+                Assert.Greater(Vector3.Dot(npcA.transform.forward, toPlayer), 0.95f, "idle NPC should turn to face nearby player");
+
+                // Group summon ("Town Hall") around the central obstacle
+                bool seatedEventFired = false;
+                director.AllMembersSeated += () => seatedEventFired = true;
+                Vector3 focus = new Vector3(0f, 0f, 3.8f);
+                director.SummonAll(focus);
+
+                for (int i = 0; i < 200 && !director.AllSeated; i++)
+                    director.Step(0.05f);
+
+                Assert.IsTrue(director.AllSeated, "all summoned cast should reach seats");
+                Assert.IsTrue(seatedEventFired, "AllMembersSeated event should fire");
+                Assert.Less(Vector3.Distance(npcA.transform.position, new Vector3(-2.5f, 0f, 2.5f)), 0.1f);
+                Assert.Less(Vector3.Distance(npcB.transform.position, new Vector3(2.5f, 0f, 2.5f)), 0.1f);
+
+                // Continue stepping briefly so seated facing settles toward focus
+                for (int i = 0; i < 25; i++)
+                    director.Step(0.05f);
+
+                Vector3 aToFocus = (focus - npcA.transform.position).normalized;
+                Vector3 bToFocus = (focus - npcB.transform.position).normalized;
+                Assert.Greater(Vector3.Dot(npcA.transform.forward, aToFocus), 0.95f, "seated A should face focal point");
+                Assert.Greater(Vector3.Dot(npcB.transform.forward, bToFocus), 0.95f, "seated B should face focal point");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(player);
+                UnityEngine.Object.DestroyImmediate(npcA);
+                UnityEngine.Object.DestroyImmediate(npcB);
+            }
+        }
     }
 }

@@ -41,4 +41,19 @@ Use `--no-mesh` to reuse the raw mesh from an earlier run (fast; only Blender st
 
 ## Check the result
 
-Run the model check first (`testing/check_assets.gd`, see testing/README.md). Then open the `.glb` in Godot and play each clip. The staging scripts in `../staging` (`reach.gd`, `kneel_pose.gd`, `hold_prop.gd`) expect these bone names. Review renders land in WORK_DIR.
+Run `GameKit.Editor.AssetCheck` in Unity (or legacy `testing/check_assets.gd` in Godot), then verify idle/walk/talk/sit playback on the imported `.glb`. Review renders land in `WORK_DIR`.
+
+## Style lock & proportion rules
+
+- **One-paragraph style lock (per game):** Each game keeps one short style paragraph (palette, framing, surface treatment, lighting mood) in its own `Assets/Art/STYLE_GUIDE.md` and reuses it verbatim on every asset brief so rooms and cast never drift visually.
+- **Scale & rig lock (enforced by `AssetCheck.cs`):**
+  - Standing adult height `1.70–1.80 m` (validator range `0.5–2.3 m`), child (`--child`) `1.15–1.35 m`, interior ceiling `3.0–3.6 m` (or ~1/5th frame height in cutaway/top-down views).
+  - Feet grounded within `0.08 m` of `y = 0.0`, triangle budget `<= 20,000` (`cleanup_mesh.py` default `14,500`), texture budget `<= 2048 px`.
+  - 20-bone `autorig.py` / Mixamo humanoid skeleton with `idle`, `walk` (clear, readable stride so characters never appear to glide), `talk`, and `sit` clips, plus a `.asset.json` provenance + license sidecar.
+
+## Layered scene build order
+
+Build every room or exterior in three passes (never drop cast into a static empty box):
+1. **Empty architecture & walkmask:** Build floor, walls, static props, and `WalkArea` obstacles. Inspect the green/red walkmask (`GameKit -> Export Walkmask PNG` or press `G` in PlayMode) before adding life or cast.
+2. **Ambient life pass:** Add 2–3 subtle living cues so the space breathes instead of reading as a static painting (e.g., `GameKit/FoliageSway` wind, flickering warm lamp/firelight, drifting dust/rain/snow particles, puddle shimmer, or subtle ambient hum).
+3. **Cast & staging:** Place `AssetCheck`-passing `.glb` actors, wire `CharacterRigPlayer`, `CastDirector` (player awareness, daily check-ins, group summons), and story hooks last.

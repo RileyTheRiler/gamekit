@@ -16,12 +16,13 @@ namespace GameKit.Unity
         private Animation _anim;
         private Vector3 _lastPos;
         private string _current = "";
+        private string _lockedPose = "";
 
         private void Start()
         {
             _anim = GetComponentInChildren<Animation>();
             _lastPos = transform.position;
-            PlayClip(IdleClip, true);
+            PlayClip(string.IsNullOrEmpty(_lockedPose) ? IdleClip : _lockedPose, true);
         }
 
         private void LateUpdate()
@@ -33,7 +34,34 @@ namespace GameKit.Unity
             float speed = delta.magnitude / dt;
             _lastPos = transform.position;
 
-            PlayClip(speed > MoveThreshold ? WalkClip : IdleClip, false);
+            if (speed > MoveThreshold)
+            {
+                _lockedPose = "";
+                PlayClip(WalkClip, false);
+            }
+            else if (!string.IsNullOrEmpty(_lockedPose))
+            {
+                PlayClip(_lockedPose, false);
+            }
+            else
+            {
+                PlayClip(IdleClip, false);
+            }
+        }
+
+        public void SetPose(string clipName)
+        {
+            _lockedPose = clipName ?? "";
+            if (!string.IsNullOrEmpty(_lockedPose))
+                PlayClip(_lockedPose, false);
+            else
+                PlayClip(IdleClip, false);
+        }
+
+        public void ClearPose()
+        {
+            _lockedPose = "";
+            PlayClip(IdleClip, false);
         }
 
         public void PlayClip(string clipName)

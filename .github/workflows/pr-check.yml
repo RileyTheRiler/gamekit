@@ -39,10 +39,17 @@ jobs:
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             case "$role:$file" in
-              mechanics-story:pipeline/*|mechanics-story:NOW.md)
+              mechanics-story:pipeline/*|mechanics-story:NOW.md|mechanics-story:notes/chatgpt.md|mechanics-story:notes/integrator.md|\
+              mechanics-story:unity/Packages/com.riley.gamekit/Shaders/*|\
+              mechanics-story:unity/Packages/com.riley.gamekit/Runtime/Unity/MaterialLibrary.cs*|\
+              mechanics-story:unity/Packages/com.riley.gamekit/Runtime/Unity/MoodPresets.cs*)
                 violations="${violations}${file}"$'\n'
                 ;;
-              visuals-assets:story/*|visuals-assets:staging/*|visuals-assets:NOW.md)
+              visuals-assets:story/*|visuals-assets:staging/*|visuals-assets:NOW.md|visuals-assets:notes/claude.md|visuals-assets:notes/integrator.md|\
+              visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Core/*|\
+              visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Unity/WalkArea.cs*|\
+              visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Unity/CameraMoves.cs*|\
+              visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Unity/CastDirector.cs*)
                 violations="${violations}${file}"$'\n'
                 ;;
             esac
@@ -54,6 +61,16 @@ jobs:
             exit 1
           fi
           echo "Ownership boundary check passed for branch '$HEAD_REF'."
+
+  zero-spend-audit:
+    name: Zero-spend & zero-API-key audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run zero-spend audit
+        run: python3 tests/check_zero_spend.py
 
   godot-tests:
     name: Godot 4.8 headless tests
