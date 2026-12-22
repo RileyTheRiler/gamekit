@@ -20,7 +20,7 @@ namespace GameKit.Core
     }
 
     /// <summary>
-    /// Seeded random playthroughs of any StoryRunner, matching testing/story_walk.gd.
+    /// Seeded random playthroughs of any StoryRunner, for coverage and crash checks.
     /// </summary>
     public static class StoryWalk
     {

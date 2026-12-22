@@ -1,7 +1,7 @@
 """Blender background cleanup for a generated character mesh.
 
 Usage:
-  blender -b --factory-startup -P addons/gamekit/pipeline/cleanup_mesh.py -- IN.glb OUT.glb RENDER_DIR [TARGET_TRIS] [HEIGHT_M]
+  blender -b --factory-startup -P pipeline/cleanup_mesh.py -- IN.glb OUT.glb RENDER_DIR [TARGET_TRIS] [HEIGHT_M]
 
 Joins the mesh, removes loose bits, faces it down -Y (Blender front) with feet at the origin,
 scales it to HEIGHT_M, decimates to about TARGET_TRIS triangles, shades smooth, exports glTF,

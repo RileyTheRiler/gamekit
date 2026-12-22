@@ -1,8 +1,8 @@
 namespace GameKit.Core
 {
     /// <summary>
-    /// Mulberry32 PRNG, bit-for-bit identical to the JavaScript (Math.imul) and Godot versions.
-    /// Seeded runs in Unity, .NET, Godot, and browsers draw the exact same numbers in the exact same order.
+    /// Mulberry32 PRNG, bit-for-bit identical to the JavaScript (Math.imul) version.
+    /// Seeded runs in Unity, .NET, and browsers draw the exact same numbers in the exact same order.
     /// </summary>
     public sealed class Mulberry32
     {

@@ -10,7 +10,6 @@ namespace GameKit.Editor
     /// <summary>
     /// Validates imported .glb/.fbx character rigs and props against GameKit budgets,
     /// supported humanoid bone sets (Mixamo or kit autorig), bounds, materials, clips, and provenance.
-    /// Unity Editor port of testing/asset_check.gd.
     /// </summary>
     public static class AssetCheck
     {

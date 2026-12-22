@@ -6,7 +6,7 @@ using System.Text;
 namespace GameKit.Core
 {
     /// <summary>
-    /// Compiles and evaluates GameKit story expressions (matching Godot Expression syntax).
+    /// Compiles and evaluates GameKit story expressions (syntax in story/README.md).
     /// </summary>
     public sealed class StoryExpression
     {

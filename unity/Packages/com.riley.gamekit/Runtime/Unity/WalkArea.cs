@@ -8,7 +8,6 @@ namespace GameKit.Unity
     /// <summary>
     /// Walkable XZ floor with blocked rectangles, string-pulled A* paths, turn-gated actor motion,
     /// and a green/red walkmask debug overlay + PNG exporter for paint-to-fix navigation checks.
-    /// Ports GameKit's staging/walk_area.gd (including PR #7 turn facing and clear-line string pull).
     /// </summary>
     public sealed class WalkArea : MonoBehaviour
     {

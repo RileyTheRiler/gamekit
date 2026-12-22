@@ -45,7 +45,7 @@ jobs:
               mechanics-story:unity/Packages/com.riley.gamekit/Runtime/Unity/MoodPresets.cs*)
                 violations="${violations}${file}"$'\n'
                 ;;
-              visuals-assets:story/*|visuals-assets:staging/*|visuals-assets:NOW.md|visuals-assets:notes/claude.md|visuals-assets:notes/integrator.md|\
+              visuals-assets:story/*|visuals-assets:NOW.md|visuals-assets:notes/claude.md|visuals-assets:notes/integrator.md|\
               visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Core/*|\
               visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Unity/WalkArea.cs*|\
               visuals-assets:unity/Packages/com.riley.gamekit/Runtime/Unity/CameraMoves.cs*|\
@@ -72,33 +72,30 @@ jobs:
       - name: Run zero-spend audit
         run: python3 tests/check_zero_spend.py
 
-  godot-tests:
-    name: Godot 4.8 headless tests
+  repo-checks:
+    name: Templates & Unity-only checks
     runs-on: ubuntu-latest
-    env:
-      GODOT_VERSION: 4.8-stable
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Cache Godot 4.8
-        id: cache-godot
-        uses: actions/cache@v4
+      - name: Check AI-team templates
+        run: sh tests/templates_test.sh
+
+      - name: Check the repo stays Unity only
+        run: sh tests/unity_only_test.sh
+
+  core-tests:
+    name: GameKit.Core C# tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 9
+        uses: actions/setup-dotnet@v4
         with:
-          path: ${{ runner.temp }}/godot-4.8-stable
-          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+          dotnet-version: 9.0.x
 
-      - name: Download Godot 4.8
-        if: steps.cache-godot.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          godot_dir="${RUNNER_TEMP}/godot-4.8-stable"
-          mkdir -p "$godot_dir"
-          curl -fsSL -o /tmp/godot.zip \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -qo /tmp/godot.zip -d "$godot_dir"
-          rm -f /tmp/godot.zip
-          chmod +x "${godot_dir}/Godot_v${GODOT_VERSION}_linux.x86_64"
-
-      - name: Run headless test suite
-        run: sh tests/run_all.sh "${RUNNER_TEMP}/godot-4.8-stable/Godot_v${GODOT_VERSION}_linux.x86_64"
+      - name: Run core tests
+        run: dotnet run --project unity/Tests.DotNet/GameKit.Core.Tests.csproj

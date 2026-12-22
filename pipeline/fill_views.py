@@ -1,6 +1,6 @@
 """Bleed each view's colours outward past its silhouette so projections never sample empty background.
 
-Usage: python -I addons/gamekit/pipeline/fill_views.py VIEW.png [VIEW.png ...] [--hole x,y,r --hole-out OUT.png]
+Usage: python -I pipeline/fill_views.py VIEW.png [VIEW.png ...] [--hole x,y,r --hole-out OUT.png]
 
 Writes VIEW_fill.png next to each input (RGB filled everywhere, alpha = original silhouette).
 With --hole, the first view also gets a copy with a disc repainted from its surroundings

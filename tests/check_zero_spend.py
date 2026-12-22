@@ -19,7 +19,6 @@ SELF_REL = "tests/check_zero_spend.py"
 SCAN_EXTENSIONS = {
     ".cs",
     ".py",
-    ".gd",
     ".ps1",
     ".sh",
     ".json",
