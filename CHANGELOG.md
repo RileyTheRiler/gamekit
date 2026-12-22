@@ -14,6 +14,16 @@ else keeps working story files, saves and scenes across minor versions.
   template names a game, person or machine. It proves itself on 9 deliberately broken copies, and
   fails on the old tree (no templates).
 
+## Unreleased (2026-12-22 UTC): NPC personalities (experimental)
+
+- New in `GameKit.Core`: `NpcLibrary` loads NPC traits, goals, beliefs and behavior rules from JSON and
+  lists every mistake; `NpcRelationships` keeps one-way feelings on 14 axes; `NpcSim` turns events an
+  NPC can perceive into an appraisal, feelings and a seeded, weighted choice, reported as `NpcEvent`s,
+  with save and restore; `NpcScenarioLab` plays written situations over many seeds.
+- `story/example_npcs.json` (Mara Venn and an invented contrast NPC) and
+  `story/example_npc_scenarios.json` (8 situations). 7 new core suites and 2 EditMode tests.
+- `SocialMemory` is unchanged; its -3 to 3 affinity is separate from the new relationship axes.
+
 ## Unreleased (2026-12-16 UTC): walk turn facing
 
 - `staging/walk_area.gd` `move()` turns the actor before stepping and scales the step by how far

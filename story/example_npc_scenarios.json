@@ -1,0 +1,103 @@
+{
+  "scenarios": [
+    {
+      "id": "SCN-003",
+      "category": "Power",
+      "situation": "An authority gives an unfair order",
+      "constraint": "Refusal has personal costs",
+      "tension": "Obedience versus autonomy",
+      "stress": 40,
+      "relationships": {"supervisor": {"fear": 40, "obligation": 50}},
+      "events": [
+        {
+          "tick": 1,
+          "type": "unfair_order",
+          "actor": "supervisor",
+          "audience": "public",
+          "witnesses": ["coworker"]
+        }
+      ]
+    },
+    {
+      "id": "SCN-004",
+      "category": "Morality",
+      "situation": "A hidden opportunity to benefit unfairly",
+      "constraint": "Nobody is likely to know",
+      "tension": "Self-interest versus fairness",
+      "relationships": {},
+      "events": [{"tick": 1, "type": "unfair_benefit_offered", "actor": "vendor"}]
+    },
+    {
+      "id": "SCN-005",
+      "category": "Morality",
+      "situation": "A friend requests a dishonest favor",
+      "constraint": "The friend will face consequences",
+      "tension": "Loyalty versus honesty",
+      "relationships": {"friend": {"trust": 75, "affection": 70, "obligation": 40}},
+      "events": [{"tick": 1, "type": "dishonest_favor_asked", "actor": "friend"}]
+    },
+    {
+      "id": "SCN-013",
+      "category": "Shame",
+      "situation": "Competence is publicly questioned",
+      "constraint": "Some criticism is valid",
+      "tension": "Status versus accountability",
+      "stress": 35,
+      "relationships": {"client": {"respect": 60}},
+      "events": [
+        {
+          "tick": 1,
+          "type": "competence_challenged",
+          "actor": "client",
+          "audience": "public",
+          "witnesses": ["coworker"],
+          "facts": {"valid": true}
+        }
+      ]
+    },
+    {
+      "id": "SCN-023",
+      "category": "Ambiguity",
+      "situation": "A companion acts suspiciously",
+      "constraint": "Their motive is unknown",
+      "tension": "Trust versus threat appraisal",
+      "relationships": {"companion": {"trust": 65, "affection": 40}},
+      "events": [
+        {
+          "tick": 1,
+          "type": "suspicious_behavior",
+          "actor": "companion",
+          "witnesses": ["$npc"],
+          "hidden_facts": {"motive": "planning a surprise"}
+        }
+      ]
+    },
+    {
+      "id": "SCN-025",
+      "category": "Responsibility",
+      "situation": "Another person's mistake has consequences",
+      "constraint": "They can intervene at a cost",
+      "tension": "Duty versus self-interest",
+      "relationships": {"coworker": {"trust": 55}},
+      "events": [{"tick": 1, "type": "mistake_harms_others", "actor": "coworker", "witnesses": ["$npc"]}]
+    },
+    {
+      "id": "SCN-027",
+      "category": "Responsibility",
+      "situation": "Their actions unintentionally hurt someone",
+      "constraint": "The harm is credible",
+      "tension": "Repair versus defensiveness",
+      "relationships": {"coworker": {"affection": 30}},
+      "events": [{"tick": 1, "type": "harm_revealed", "actor": "coworker", "facts": {"credible": true}}]
+    },
+    {
+      "id": "SCN-029",
+      "category": "Redemption",
+      "situation": "Someone apologizes sincerely",
+      "constraint": "Trust cannot be restored instantly",
+      "tension": "Forgiveness versus caution",
+      "relationships": {"old_partner": {"trust": 15, "resentment": 60}},
+      "events": [{"tick": 1, "type": "apologized_to", "actor": "old_partner"}]
+    }
+  ]
+}
