@@ -14,6 +14,7 @@ outside `addons/` and uses the kit.
 | `testing/` | `story_walk.gd`: seeded random playthroughs of any story runner; reports endings, unreached nodes, errors and stuck runs; a game passes a small player for its dice checks. `asset_check.gd` + `check_assets.gd`: model check (rig, clips, budgets, scale, facing, materials, provenance, import). See [testing](testing/README.md) | new |
 | `ui/` | `dialogue_box.gd` provides speaker portraits, numbered actions and a fade. See [dialogue usage](ui/README.md). | moved |
 | `pipeline/` | Turnaround sheet to rigged, painted, animated glb with free local tools (Hunyuan3D-2mv, Blender). See [pipeline](pipeline/README.md). | moved |
+| `templates/` | Starter `AGENTS.md` (team lanes, verification, architecture, human-owned gates), `NOW.md` (under 60 lines) and `CLIP_DECONSTRUCTION.md` for each new game to copy; checked by `tests/templates_test.sh` | new |
 | `tests/` | `run_all.sh` makes a fresh starter game and runs every check plus a 120-frame boot. `story_runner_test.gd`, `cast_test.gd` (cast, saves, errors), `walk_area_test.gd`, `dialogue_box_test.gd`, `asset_check_test.gd` (on `tests/fixtures`). | new |
 | `staging/` | Pose modifiers on Mixamo-style rigs: `reach.gd` (two-bone IK to a point), `kneel_pose.gd`, `hold_prop.gd`; `set_builder.gd` (box, post, rod, round piece, light, cached materials); `walk_area.gd` (walkable floor, grid path around blocks, walk or WASD with walk/idle clips); `camera_moves.gd` (cut to a shot, ease-follow) | moved |
 

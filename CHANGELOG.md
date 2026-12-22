@@ -3,6 +3,17 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-18 UTC): AI-team templates
+
+- New `templates/`: a game-neutral starter `AGENTS.md` (Builder A logic / Builder B visuals /
+  Overseer / Human lanes, zero-trust verification, measure-don't-guess, logic-presentation wall,
+  scrap-after-2-3-patches, asset order, human-owned audio and merge gates, a Lessons list), a
+  `NOW.md` skeleton (under 60 lines) and `CLIP_DECONSTRUCTION.md` (6-step reference clip checklist).
+- `tests/templates_test.sh` (shell only, also run by `tests/run_all.sh`) checks the sections,
+  lanes and 6 steps are present, both template and repo `NOW.md` stay under 60 lines, and no
+  template names a game, person or machine. It proves itself on 9 deliberately broken copies, and
+  fails on the old tree (no templates).
+
 ## Unreleased (2026-12-16 UTC): walk turn facing
 
 - `staging/walk_area.gd` `move()` turns the actor before stepping and scales the step by how far

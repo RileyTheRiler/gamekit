@@ -15,6 +15,8 @@ if [ "$code" -ne 0 ] || printf '%s\n' "$out" | grep -qE 'SCRIPT ERROR|^ERROR:'; 
   exit 1
 fi
 status=0
+# Engine-free checks of the AI-team templates every new game copies.
+sh "$kit/tests/templates_test.sh" || status=1
 for t in "$kit"/tests/*_test.gd; do
   name="$(basename "$t")"
   out="$(timeout 300 "$godot" --headless --path "$tmp/game" -s "res://addons/gamekit/tests/$name" 2>&1)"
