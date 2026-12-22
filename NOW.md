@@ -13,7 +13,8 @@
 - **Common Dream Unity 6000.7 (`common-dream-3d` `main`):**
   - `unity/run_replay_check.ps1`: **27,000/27,000 IDENTICAL** (transcript SHA-256) in **6.63 s**, 0 errors; **4,096/4,096** Days 12–14 continuation replays PASS.
   - `unity/run_unity_checks.ps1`: `BuildAllScenes` exit 0, **5/5** EditMode PASS (all 7 cast `.glb`s pass `AssetCheck`, portraits/cards load from `Resources`), and inspected RTX 5050 renders (`quay_night`, `quay_dawn`, `quay_rain`, `bakery_lamplight`).
-- **Godot 4.8 regression (`tests/run_all.sh`):** **13/13 PASS** (20 s).
+- **Godot 4.8 regression (`tests/run_all.sh`):** **14/14 PASS** (~10 s, Godot 4.8 Linux headless, cloud, 2026-12-22 on `main` after PR #9), including `tests/templates_test.sh`.
+- **AI-team templates (PR #9, merged 2026-12-22):** `templates/AGENTS.md`, `templates/NOW.md`, `templates/CLIP_DECONSTRUCTION.md` for new games to copy (see root `AGENTS.md` step 0).
 
 ## Broken / Blockers
 
