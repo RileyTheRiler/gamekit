@@ -475,6 +475,19 @@ namespace GameKit.Tests.DotNet
             copy.Adjust("one", "two", -8);
             Assert(copy.Affinity("one", "two") == -3 && m.Affinity("one", "two") == 3, "clamped -3 and isolated");
             Assert(copy.Remember("one", "gift") && StoryJson.AsLong(copy.Recall("one", "gift")["count"]) == 2, "incremented count");
+
+            // Daily check-in & organic topic spread
+            copy.LearnTopic("one", "storm");
+            Assert(copy.KnowsTopic("one", "storm") && !copy.KnowsTopic("two", "storm"), "initial topic knowledge");
+            Assert(copy.TryCheckIn("one", "two"), "first check-in succeeds");
+            Assert(!copy.TryCheckIn("two", "one"), "symmetric check-in deduped same visit");
+            Assert(copy.HasCheckedIn("one", "two") && copy.HasCheckedIn("two", "one"), "both recorded check-in");
+            Assert(copy.KnowsTopic("two", "storm"), "topic spread from one to two");
+            copy.Enter("c");
+            Assert(!copy.HasCheckedIn("one", "two"), "fresh visit resets daily check-in");
+            Assert(copy.TryCheckIn("two", "three", "tide"), "check-in on new visit spreads old + new topic");
+            Assert(copy.KnowsTopic("three", "storm") && copy.KnowsTopic("three", "tide"), "multi-hop gossip spread");
+            Assert(!copy.TryCheckIn("one", "one"), "self check-in rejected");
         }
     }
 }

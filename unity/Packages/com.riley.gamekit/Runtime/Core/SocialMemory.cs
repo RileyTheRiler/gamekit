@@ -70,6 +70,78 @@ namespace GameKit.Core
             return note.Count > 0 && StoryJson.AsLong(note["visit"]) < Visit;
         }
 
+        private const string CheckInPrefix = "checkin:";
+        private const string TopicPrefix = "topic:";
+
+        public bool HasCheckedIn(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b) || a == b)
+                return false;
+            var note = Recall(a, CheckInPrefix + b);
+            return note.Count > 0 && StoryJson.AsLong(note["visit"]) == Visit;
+        }
+
+        public bool LearnTopic(string who, string topic)
+        {
+            if (string.IsNullOrEmpty(who) || string.IsNullOrEmpty(topic))
+                return false;
+            return Remember(who, TopicPrefix + topic);
+        }
+
+        public bool KnowsTopic(string who, string topic)
+        {
+            if (string.IsNullOrEmpty(who) || string.IsNullOrEmpty(topic))
+                return false;
+            return Recall(who, TopicPrefix + topic).Count > 0;
+        }
+
+        public List<string> Topics(string who)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(who)) return result;
+            object pObj;
+            if (!_people.TryGetValue(who, out pObj)) return result;
+            var notes = pObj as Dictionary<string, object>;
+            if (notes == null) return result;
+            foreach (var kv in notes)
+            {
+                if (kv.Key.StartsWith(TopicPrefix, StringComparison.Ordinal))
+                    result.Add(kv.Key.Substring(TopicPrefix.Length));
+            }
+            result.Sort(StringComparer.Ordinal);
+            return result;
+        }
+
+        /// <summary>
+        /// Organic once-per-visit check-in between two characters: records the meeting for both,
+        /// shares any known topics between them, and optionally introduces a new topic.
+        /// Returns true if a fresh check-in occurred this visit, false if they already checked in.
+        /// </summary>
+        public bool TryCheckIn(string a, string b, string topic = null)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b) || a == b)
+                return false;
+            if (HasCheckedIn(a, b))
+                return false;
+
+            Remember(a, CheckInPrefix + b);
+            Remember(b, CheckInPrefix + a);
+
+            var aTopics = Topics(a);
+            var bTopics = Topics(b);
+            for (int i = 0; i < aTopics.Count; i++)
+                LearnTopic(b, aTopics[i]);
+            for (int i = 0; i < bTopics.Count; i++)
+                LearnTopic(a, bTopics[i]);
+
+            if (!string.IsNullOrEmpty(topic))
+            {
+                LearnTopic(a, topic);
+                LearnTopic(b, topic);
+            }
+            return true;
+        }
+
         public int Affinity(string a, string b)
         {
             object aObj;

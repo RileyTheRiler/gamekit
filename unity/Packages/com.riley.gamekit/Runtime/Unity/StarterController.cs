@@ -179,6 +179,12 @@ namespace GameKit.Unity
                 UpdateHint();
             }
 
+            if (WalkArea != null && WasToggleWalkmaskPressed())
+            {
+                WalkArea.SetDebugOverlayVisible(!WalkArea.ShowDebugOverlay, Actor != null ? (Vector3?)Actor.position : null);
+                UpdateHint();
+            }
+
             if (WalkArea != null && Actor != null)
             {
                 if (WasPrimaryClickPressed())
@@ -189,7 +195,11 @@ namespace GameKit.Unity
                         Ray ray = cam.ScreenPointToRay(GetPointerPosition());
                         RaycastHit hit;
                         if (Physics.Raycast(ray, out hit, 100f) && hit.collider.name == "Floor")
+                        {
                             WalkArea.PlanTo(Actor.position, hit.point);
+                            if (WalkArea.ShowDebugOverlay)
+                                WalkArea.RefreshDebugOverlay(Actor.position);
+                        }
                     }
                 }
                 WalkArea.MoveActor(Actor, GetMoveInput(), Time.deltaTime);
@@ -202,8 +212,9 @@ namespace GameKit.Unity
         private void UpdateHint()
         {
             if (Dialogue == null) return;
+            string maskState = (WalkArea != null && WalkArea.ShowDebugOverlay) ? "ON" : "off";
             Dialogue.SetStatusHint(
-                "WASD/Click Floor walk | 1-9 Choose | M Mood: " + _moodNames[_moodIndex] + " | Esc Pause/Save/Journal");
+                "WASD/Click walk | 1-9 Choose | M Mood: " + _moodNames[_moodIndex] + " | G Walkmask: " + maskState + " | Esc Pause");
         }
 
         private static bool WasCycleMoodPressed()
@@ -212,6 +223,15 @@ namespace GameKit.Unity
             return Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame;
 #else
             return Input.GetKeyDown(KeyCode.M);
+#endif
+        }
+
+        private static bool WasToggleWalkmaskPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.G);
 #endif
         }
 

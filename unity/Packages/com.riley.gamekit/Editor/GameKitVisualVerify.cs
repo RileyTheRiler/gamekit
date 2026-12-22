@@ -53,6 +53,14 @@ namespace GameKit.Editor
                     File.WriteAllBytes(pngPath, tex.EncodeToPNG());
                     Debug.Log("GameKitVisualVerify: wrote " + pngPath);
                 }
+
+                var walk = UnityEngine.Object.FindAnyObjectByType<WalkArea>();
+                if (walk != null)
+                {
+                    string maskPath = Path.Combine(outDir, "starter_walkmask.png");
+                    walk.ExportWalkmaskPng(maskPath, 8, false, null);
+                    Debug.Log("GameKitVisualVerify: wrote " + maskPath);
+                }
             }
             finally
             {
@@ -61,6 +69,32 @@ namespace GameKit.Editor
                 UnityEngine.Object.DestroyImmediate(rt);
                 UnityEngine.Object.DestroyImmediate(tex);
             }
+        }
+
+        [MenuItem("GameKit/Export Walkmask PNG")]
+        public static void ExportWalkmask()
+        {
+            var walk = UnityEngine.Object.FindAnyObjectByType<WalkArea>();
+            if (walk == null)
+            {
+                EditorSceneManager.OpenScene("Assets/Scenes/Starter.unity", OpenSceneMode.Single);
+                walk = UnityEngine.Object.FindAnyObjectByType<WalkArea>();
+            }
+            if (walk == null)
+            {
+                Debug.LogError("GameKitVisualVerify: no WalkArea found in scene.");
+                return;
+            }
+
+            string outDir = Environment.GetEnvironmentVariable("GAMEKIT_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(outDir))
+                outDir = Path.Combine(Path.GetTempPath(), "gamekit-unity-captures");
+            Directory.CreateDirectory(outDir);
+
+            string sceneName = string.IsNullOrEmpty(walk.gameObject.scene.name) ? "scene" : walk.gameObject.scene.name;
+            string pngPath = Path.Combine(outDir, sceneName + "_walkmask.png");
+            walk.ExportWalkmaskPng(pngPath, 8, true, null);
+            Debug.Log("GameKitVisualVerify: exported walkmask to " + pngPath);
         }
     }
 }
