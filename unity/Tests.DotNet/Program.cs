@@ -28,6 +28,12 @@ namespace GameKit.Tests.DotNet
             string repoRoot = FindRepoRoot();
             string exampleStory = Path.Combine(repoRoot, "story", "example_story.json");
             string castScene = Path.Combine(repoRoot, "tests", "cast_scene.json");
+            string npcs = File.ReadAllText(Path.Combine(repoRoot, "story", "example_npcs.json"));
+            string scenarios = File.ReadAllText(Path.Combine(repoRoot, "story", "example_npc_scenarios.json"));
+
+            // "npc-lab [runs]" prints how often each NPC picks each action, for tuning.
+            if (args.Length > 0 && args[0] == "npc-lab")
+                return PrintNpcLab(npcs, scenarios, args.Length > 1 ? int.Parse(args[1]) : 1000);
 
             RunSuite("mulberry32", TestMulberry32);
             RunSuite("story_runner", () => TestStoryRunner(exampleStory));
@@ -36,10 +42,17 @@ namespace GameKit.Tests.DotNet
             RunSuite("journal", TestJournal);
             RunSuite("activity_picker", TestActivityPicker);
             RunSuite("social_memory", TestSocialMemory);
+            RunSuite("npc_library_errors", () => TestNpcLibraryErrors(npcs, scenarios));
+            RunSuite("npc_relationships", TestNpcRelationships);
+            RunSuite("npc_perception", () => TestNpcPerception(npcs));
+            RunSuite("npc_choice", () => TestNpcChoice(npcs, scenarios));
+            RunSuite("npc_state_and_memory", () => TestNpcStateAndMemory(npcs));
+            RunSuite("npc_replay_and_saves", () => TestNpcReplayAndSaves(npcs));
+            RunSuite("npc_scenarios", () => TestNpcScenarios(npcs, scenarios));
 
             if (_failures == 0)
             {
-                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (7/7)");
+                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (14/14)");
                 return 0;
             }
             Console.Error.WriteLine("FAILED: " + _failures + " suite(s)");
@@ -488,6 +501,329 @@ namespace GameKit.Tests.DotNet
             Assert(copy.TryCheckIn("two", "three", "tide"), "check-in on new visit spreads old + new topic");
             Assert(copy.KnowsTopic("three", "storm") && copy.KnowsTopic("three", "tide"), "multi-hop gossip spread");
             Assert(!copy.TryCheckIn("one", "one"), "self check-in rejected");
+        }
+
+        private const string Mara = "ORG-0001";
+        private const string Foil = "EX-FOIL";
+
+        private static NpcLibrary LoadNpcs(string json)
+        {
+            NpcLibrary library;
+            List<string> errors;
+            Assert(NpcLibrary.TryLoad(json, out library, out errors), "npc file: " + string.Join("; ", errors));
+            return library;
+        }
+
+        private static NpcScenarioLab LoadLab(string npcs, string scenarios)
+        {
+            NpcScenarioLab lab;
+            List<string> errors;
+            Assert(NpcScenarioLab.TryLoad(LoadNpcs(npcs), scenarios, out lab, out errors), "scenario file: " + string.Join("; ", errors));
+            return lab;
+        }
+
+        private static string Replace(string text, string from, string to)
+        {
+            Assert(text.Contains(from), "test setup: '" + from + "' is not in the example file");
+            return text.Replace(from, to);
+        }
+
+        private static void ExpectNpcError(string json, string expected)
+        {
+            NpcLibrary library;
+            List<string> errors;
+            Assert(!NpcLibrary.TryLoad(json, out library, out errors), "accepted a file with: " + expected);
+            Assert(errors.Any(e => e.Contains(expected)), "wanted '" + expected + "', got: " + string.Join("; ", errors));
+        }
+
+        private static List<NpcEvent> Listen(NpcSim sim)
+        {
+            var log = new List<NpcEvent>();
+            sim.Emitted += e => log.Add(e);
+            return log;
+        }
+
+        private static void TestNpcLibraryErrors(string npcs, string scenarios)
+        {
+            LoadLab(npcs, scenarios);
+            ExpectNpcError("{", "invalid JSON");
+            ExpectNpcError("[]", "top level must be an object");
+            ExpectNpcError(Replace(npcs, "\"extraversion\": 6", "\"extravrsion\": 6"), "unknown name 'extravrsion' in traits");
+            ExpectNpcError(Replace(npcs, "\"extraversion\": 6", "\"extraversion\": 60"), "must be 0 to 10");
+            ExpectNpcError(Replace(npcs, "\"motive\": \"security\"", "\"motive\": \"saftey\""), "motive 'saftey' is not a goal");
+            ExpectNpcError(Replace(npcs, "\"appraisal\"", "\"apraisal\""), "unknown key 'apraisal'");
+            ExpectNpcError(Replace(npcs, "audience == 'public'", "audiance == 'public'"), "unknown name 'audiance'");
+            ExpectNpcError(Replace(npcs, "audience == 'public'", "rel('trsut') > 5"), "unknown name 'trsut' in rel()");
+            ExpectNpcError(Replace(npcs, "audience == 'public'", "audience =="), "bad condition");
+            ExpectNpcError(Replace(npcs, "\"never\": [\"lie_for_them\"]", "\"never\": [\"lye\"]"), "never lists unknown action 'lye'");
+            ExpectNpcError(Replace(npcs, Foil, Mara), "duplicate profile id");
+
+            NpcScenarioLab lab;
+            List<string> errors;
+            string typo = Replace(scenarios, "\"type\": \"harm_revealed\"", "\"type\": \"harm_reveeled\"");
+            Assert(!NpcScenarioLab.TryLoad(LoadNpcs(npcs), typo, out lab, out errors)
+                && errors.Any(e => e.Contains("no rule reacts to 'harm_reveeled'")), "scenario event typo reported");
+        }
+
+        private static void TestNpcRelationships()
+        {
+            var r = new NpcRelationships();
+            Assert(r.Get("a", "b", "trust") == 50.0 && r.Get("a", "b", "resentment") == 0.0, "stranger values");
+            Assert(r.Adjust("a", "b", "trust", 30.0) == 30.0, "trust moves");
+            Assert(r.Get("b", "a", "trust") == 50.0, "one-way");
+            Assert(r.Adjust("a", "b", "trust", 90.0) == 20.0 && r.Get("a", "b", "trust") == 100.0, "stops at 100");
+            Assert(r.Adjust("a", "b", "fear", -5.0) == 0.0, "stops at 0");
+            r.Set("a", "b", "affection", 80.0);
+            r.Set("a", "b", "rivalry", 90.0);
+            Assert(r.Get("a", "b", "affection") == 80.0, "axes are independent");
+            var saved = r.Snapshot();
+            r.Set("a", "b", "affection", 10.0);
+            r.Restore(saved);
+            r.Set("a", "b", "rivalry", 0.0);
+            Assert(r.Get("a", "b", "affection") == 80.0, "restored");
+            r.Restore(saved);
+            Assert(r.Get("a", "b", "rivalry") == 90.0, "snapshot is a separate copy");
+            bool threw = false;
+            try { r.Get("a", "b", "trsut"); }
+            catch (ArgumentException) { threw = true; }
+            Assert(threw, "misspelled axis is an error");
+        }
+
+        private static void TestNpcPerception(string npcs)
+        {
+            var library = LoadNpcs(npcs);
+
+            // Nobody who wasn't there learns of an event.
+            var sim = new NpcSim(library, 1);
+            var log = Listen(sim);
+            sim.Add(Mara);
+            sim.Raise(new SimEvent { Type = "promise_broken", Actor = "friend", Target = "someone" });
+            sim.Step();
+            Assert(log.Count == 0 && sim.Relationships.Get(Mara, "friend", "trust") == 50.0, "unseen event changed something");
+
+            // Being the target counts in full; only hearing of it counts half.
+            sim.Raise(new SimEvent { Type = "promise_broken", Actor = "friend", Target = Mara });
+            sim.Raise(new SimEvent { Type = "promise_broken", Actor = "stranger", Target = "x", ToldTo = new List<string> { Mara } });
+            sim.Step();
+            Assert(sim.Relationships.Get(Mara, "friend", "trust") == 30.0, "target loses 20 trust");
+            Assert(sim.Relationships.Get(Mara, "stranger", "trust") == 40.0, "hearsay loses 10 trust");
+            Assert(sim.Relationships.Get("friend", Mara, "trust") == 50.0, "other direction untouched");
+
+            // An NPC that ignores hearsay learns nothing from it.
+            var deaf = new NpcSim(LoadNpcs(Replace(npcs, "\"name\": \"Mara Venn\"",
+                "\"name\": \"Mara Venn\", \"perceives\": [\"target\", \"witness\"]")), 1);
+            deaf.Add(Mara);
+            deaf.Raise(new SimEvent { Type = "promise_broken", Actor = "stranger", ToldTo = new List<string> { Mara } });
+            deaf.Step();
+            Assert(deaf.Relationships.Get(Mara, "stranger", "trust") == 50.0, "perceives list respected");
+
+            // The same fact matters when visible and has no effect when hidden.
+            Assert(HarmAppraisal(library, true, false) == "i_hurt_someone", "visible fact used");
+            Assert(HarmAppraisal(library, false, true) == "i_am_being_blamed", "hidden fact leaked to the NPC");
+            Assert(HarmAppraisal(library, false, false) == "i_am_being_blamed", "missing fact");
+
+            // An invisible action reaches nobody; a visible one reaches the person it answers next tick.
+            Assert(ActionSeenByFoil(npcs, "hide_disagreement") == 0, "hidden disagreement was noticed");
+            Assert(ActionSeenByFoil(npcs, "refuse_openly") == 1, "open refusal was missed");
+        }
+
+        private static string HarmAppraisal(NpcLibrary library, bool visible, bool hidden)
+        {
+            var sim = new NpcSim(library, 1);
+            var log = Listen(sim);
+            sim.Add(Mara);
+            var e = new SimEvent { Type = "harm_revealed", Actor = "coworker", Target = Mara };
+            if (visible) e.Facts["credible"] = true;
+            if (hidden) e.HiddenFacts["credible"] = true;
+            sim.Raise(e);
+            sim.Step();
+            return (string)log.Single(x => x.Type == NpcEvent.Appraised).Data["appraisal"];
+        }
+
+        private static int ActionSeenByFoil(string npcs, string action)
+        {
+            var sim = new NpcSim(LoadNpcs(npcs), 1);
+            var log = Listen(sim);
+            sim.Add(Mara);
+            sim.Add(Foil);
+            sim.CanAct = (who, what) => what == action;
+            sim.Raise(new SimEvent { Type = "unfair_order", Actor = Foil, Target = Mara });
+            sim.Step();
+            Assert(log.Count(e => e.Type == NpcEvent.Acted) == 1, action + " was not taken");
+            Assert(!log.Any(e => e.Npc == Foil), "action was perceived in the tick it happened");
+            sim.Step();
+            return log.Count(e => e.Npc == Foil && e.Type == NpcEvent.Perceived && (string)e.Data["event"] == action);
+        }
+
+        private static void TestNpcChoice(string npcs, string scenarios)
+        {
+            // With variety 0 the best-scoring action always wins.
+            var fixedLab = LoadLab(Replace(npcs, "\"name\": \"Mara Venn\"", "\"name\": \"Mara Venn\", \"variety\": 0"), scenarios);
+            var sure = fixedLab.RunMany("SCN-013", Mara, 50);
+            Assert(sure.FirstActions.Count == 1, "variety 0 gave more than one action");
+
+            // Reported chances match what really happens over many seeds.
+            var lab = LoadLab(npcs, scenarios);
+            var acted = lab.Run("SCN-013", Mara, 1).Events.First(e => e.Type == NpcEvent.Acted);
+            var report = lab.RunMany("SCN-013", Mara, 1000);
+            var chances = (Dictionary<string, object>)acted.Data["options"];
+            Assert(Math.Abs(chances.Values.Sum(v => (double)v) - 1.0) < 1e-9, "chances add to 1");
+            foreach (var kv in chances)
+                Assert(Math.Abs((double)kv.Value - report.Share(kv.Key)) < 0.05, kv.Key + ": chance "
+                    + kv.Value + " but happened " + report.Share(kv.Key));
+
+            // Feelings toward the person change the odds, in the expected direction.
+            Assert(ChanceOf(npcs, "refuse_openly", "fear", 90.0) < ChanceOf(npcs, "refuse_openly", "fear", 0.0), "fear should lower open refusal");
+            Assert(ChanceOf(npcs, "comply", "fear", 90.0) > ChanceOf(npcs, "comply", "fear", 0.0), "fear should raise compliance");
+
+            // Someone who prizes autonomy gives in less than the same person would without that goal.
+            string meek = Replace(npcs, "\"autonomy\": 0.9", "\"autonomy\": 0.0");
+            Assert(ChanceOf(npcs, "comply", "fear", 40.0) < ChanceOf(meek, "comply", "fear", 40.0), "goals should steer the choice");
+
+            // A "never" action is blocked however likely it would otherwise be.
+            var favor = lab.Run("SCN-005", Foil, 1).Events.First(e => e.Type == NpcEvent.Acted);
+            Assert((string)((Dictionary<string, object>)favor.Data["blocked"])["lie_for_them"] == "never", "never list");
+
+            // No possible action is reported, not forced. Low energy blocks costly actions.
+            var sim = new NpcSim(LoadNpcs(npcs), 1);
+            var log = Listen(sim);
+            sim.Add(Mara).Energy = 0.0;
+            sim.CanAct = (who, action) => action == "demonstrate_competence";
+            sim.Raise(new SimEvent { Type = "competence_challenged", Actor = "client", Target = Mara });
+            sim.Step();
+            var held = log.Single(e => e.Type == NpcEvent.Held);
+            var blocked = (Dictionary<string, object>)held.Data["blocked"];
+            Assert((string)blocked["demonstrate_competence"] == "energy" && (string)blocked["persuade"] == "not possible", "block reasons");
+            Assert(!log.Any(e => e.Type == NpcEvent.Acted), "blocked NPC still acted");
+        }
+
+        private static double ChanceOf(string npcs, string action, string axis, double value)
+        {
+            var sim = new NpcSim(LoadNpcs(npcs), 1);
+            var log = Listen(sim);
+            sim.Add(Mara);
+            sim.Relationships.Set(Mara, "supervisor", axis, value);
+            sim.Raise(new SimEvent { Type = "unfair_order", Actor = "supervisor", Target = Mara });
+            sim.Step();
+            return (double)((Dictionary<string, object>)log.Single(e => e.Type == NpcEvent.Acted).Data["options"])[action];
+        }
+
+        private static void TestNpcStateAndMemory(string npcs)
+        {
+            // One bad moment raises stress, which then settles back to the NPC's own baseline.
+            var sim = new NpcSim(LoadNpcs(npcs), 3);
+            var mara = sim.Add(Mara);
+            sim.Raise(new SimEvent { Type = "unfair_order", Actor = "supervisor", Target = Mara });
+            sim.Step();
+            double peak = mara.Stress;
+            Assert(peak > 35.0 && mara.Feels("anger") > 0.2 && mara.CurrentGoal == "autonomy", "event was felt");
+            sim.Step();
+            Assert(mara.Stress < peak, "stress starts to settle");
+            for (int i = 0; i < 100; i++) sim.Step();
+            Assert(Math.Abs(mara.Stress - 20.0) < 0.01 && mara.Feels("anger") < 0.01, "back to baseline");
+            Assert(sim.Relationships.Get(Mara, "supervisor", "resentment") == 15.0, "the relationship change stays");
+
+            // Repeated apologies stop working, and each person is remembered separately.
+            for (int i = 0; i < 4; i++)
+            {
+                sim.Raise(new SimEvent { Type = "apologized_to", Actor = "old_partner", Target = Mara });
+                sim.Step();
+            }
+            Assert(mara.Times("old_partner", "apologized_to") == 4 && mara.Times("friend", "apologized_to") == 0, "memory counts");
+            Assert(sim.Relationships.Get(Mara, "old_partner", "trust") == 62.0, "only the first two apologies add trust");
+            sim.Raise(new SimEvent { Type = "apologized_to", Actor = "friend", Target = Mara });
+            sim.Step();
+            Assert(sim.Relationships.Get(Mara, "friend", "trust") == 56.0, "a different person's first apology still counts");
+            Assert(sim.Errors.Count == 0, string.Join("; ", sim.Errors));
+        }
+
+        private static void Provoke(NpcSim sim, int from, int to)
+        {
+            string[] types = { "unfair_order", "competence_challenged", "apologized_to", "suspicious_behavior", "harm_revealed" };
+            for (int i = from; i < to; i++)
+            {
+                bool maraActs = i % 2 == 0;
+                sim.Raise(new SimEvent
+                {
+                    Type = types[i % types.Length], Actor = maraActs ? Mara : Foil, Target = maraActs ? Foil : Mara,
+                    Audience = "public", Witnesses = new List<string> { "coworker" }
+                });
+                sim.Step();
+            }
+        }
+
+        private static void TestNpcReplayAndSaves(string npcs)
+        {
+            var library = LoadNpcs(npcs);
+            Func<long, NpcSim> make = seed =>
+            {
+                var s = new NpcSim(library, seed);
+                s.Add(Mara);
+                s.Add(Foil);
+                return s;
+            };
+            var a = make(7);
+            var b = make(7);
+            var c = make(8);
+            var logA = Listen(a);
+            var logB = Listen(b);
+            var logC = Listen(c);
+            Provoke(a, 0, 40);
+            Provoke(b, 0, 20);
+            Provoke(c, 0, 40);
+            Assert(!logA.Select(e => e.ToString()).SequenceEqual(logC.Select(e => e.ToString())), "seed has no effect");
+
+            // Save half way (with an action still waiting to be perceived), load elsewhere, play on.
+            string save = StoryJson.Stringify(b.Snapshot());
+            Assert(((List<object>)b.Snapshot()["queue"]).Count > 0, "test should save with an event waiting");
+            var loaded = new NpcSim(library, 999);
+            loaded.Restore((Dictionary<string, object>)StoryJson.Parse(save));
+            var logLoaded = Listen(loaded);
+            Provoke(loaded, 20, 40);
+            var joined = logB.Concat(logLoaded).Select(e => e.ToString()).ToList();
+            Assert(logA.Select(e => e.ToString()).SequenceEqual(joined), "saved and loaded run differs from the unbroken run");
+            AssertEq("final state", loaded.Snapshot(), a.Snapshot());
+            Assert(a.Errors.Count == 0, string.Join("; ", a.Errors));
+        }
+
+        private static void TestNpcScenarios(string npcs, string scenarios)
+        {
+            var lab = LoadLab(npcs, scenarios);
+            const int runs = 500;
+            foreach (var scenario in lab.Scenarios)
+            {
+                var mara = lab.RunMany(scenario.Id, Mara, runs);
+                var foil = lab.RunMany(scenario.Id, Foil, runs);
+                foreach (var report in new[] { mara, foil })
+                {
+                    Assert(report.Errors.Count == 0, scenario.Id + ": " + string.Join("; ", report.Errors));
+                    Assert(report.Share("(none)") == 0.0 && report.Share("(held)") == 0.0, scenario.Id + ": no response");
+                }
+                Assert(mara.FirstActions.Values.Count(n => n >= runs / 20) >= 2, scenario.Id + ": Mara has only one likely response");
+                double gap = mara.FirstActions.Keys.Union(foil.FirstActions.Keys)
+                    .Sum(k => Math.Abs(mara.Share(k) - foil.Share(k))) / 2.0;
+                Assert(gap >= 0.15, scenario.Id + ": the two NPCs act nearly the same (" + gap + ")");
+            }
+            Assert(lab.RunMany("SCN-005", Foil, runs).Share("lie_for_them") == 0.0, "foil never lies for a friend");
+        }
+
+        private static int PrintNpcLab(string npcs, string scenarios, int runs)
+        {
+            var library = LoadNpcs(npcs);
+            var lab = LoadLab(npcs, scenarios);
+            foreach (var scenario in lab.Scenarios)
+            {
+                Console.WriteLine(scenario.Id + " " + scenario.Situation);
+                foreach (var profile in library.Profiles.Values)
+                {
+                    var report = lab.RunMany(scenario.Id, profile.Id, runs);
+                    var parts = report.FirstActions.OrderByDescending(kv => kv.Value)
+                        .Select(kv => kv.Key + " " + (100.0 * kv.Value / runs).ToString("0.0") + "%");
+                    Console.WriteLine("  " + profile.Name + ": " + string.Join(", ", parts));
+                    foreach (string error in report.Errors) Console.WriteLine("  ERROR " + error);
+                }
+            }
+            return 0;
         }
     }
 }

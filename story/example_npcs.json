@@ -1,0 +1,352 @@
+{
+  "profiles": [
+    {
+      "id": "ORG-0001",
+      "name": "Mara Venn",
+      "notes": "Independent logistics coordinator. Protects freedom through control. Goals, belief and the competence rule come from the character sheet; the trait numbers and remaining goal weights are placeholders for the author to set.",
+      "traits": {
+        "honesty_humility": 5,
+        "emotionality": 5,
+        "extraversion": 6,
+        "agreeableness": 5,
+        "conscientiousness": 8,
+        "openness": 7
+      },
+      "goals": {"autonomy": 0.9, "usefulness": 0.9, "fairness": 0.5, "belonging": 0.4, "security": 0.4},
+      "beliefs": [{"id": "nobody_else_will", "text": "If I do not intervene, nobody else will.", "strength": 0.9}],
+      "stress": 20,
+      "energy": 80,
+      "rules": [
+        {
+          "id": "competence_challenged",
+          "trigger": "competence_challenged",
+          "appraisal": "my_usefulness_is_in_doubt",
+          "motive": "usefulness",
+          "stress": 15,
+          "emotions": {"shame": 0.2, "anger": 0.2},
+          "strategies": [
+            {
+              "action": "demonstrate_competence",
+              "base": 0.1,
+              "energy": 15,
+              "traits": {"conscientiousness": 0.5},
+              "state": {"energy": 0.3, "stress": -0.3}
+            },
+            {
+              "action": "persuade",
+              "traits": {"extraversion": 0.4, "openness": 0.2},
+              "relationship": {"respect": 0.3}
+            },
+            {
+              "action": "deflect_with_humor",
+              "traits": {"extraversion": 0.3, "openness": 0.3},
+              "relationship": {"affection": 0.4},
+              "state": {"stress": 0.3}
+            },
+            {
+              "action": "acknowledge_fault",
+              "base": -0.2,
+              "traits": {"honesty_humility": 0.5, "agreeableness": 0.4},
+              "relationship": {"respect": 0.4, "trust": 0.3}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EX-FOIL",
+      "name": "Cautious Foil",
+      "notes": "Invented contrast for tests, not a story character: timid, honest and security-minded.",
+      "traits": {
+        "honesty_humility": 8,
+        "emotionality": 7,
+        "extraversion": 2,
+        "agreeableness": 8,
+        "conscientiousness": 5,
+        "openness": 3
+      },
+      "goals": {"security": 0.9, "belonging": 0.8, "fairness": 0.6, "usefulness": 0.4, "autonomy": 0.2},
+      "never": ["lie_for_them"],
+      "stress": 30,
+      "energy": 70
+    }
+  ],
+  "rules": [
+    {
+      "id": "unfair_order",
+      "trigger": "unfair_order",
+      "appraisal": "my_choice_is_being_taken",
+      "motive": "autonomy",
+      "stress": 20,
+      "emotions": {"anger": 0.3, "fear": 0.1},
+      "strategies": [
+        {
+          "action": "refuse_openly",
+          "base": -0.3,
+          "traits": {"honesty_humility": 0.4, "extraversion": 0.4, "agreeableness": -0.4},
+          "goals": {"autonomy": 0.5, "security": -0.4},
+          "relationship": {"fear": -0.8, "respect": -0.3}
+        },
+        {
+          "action": "negotiate",
+          "base": 0.1,
+          "traits": {"agreeableness": 0.3, "conscientiousness": 0.3, "openness": 0.3},
+          "goals": {"autonomy": 0.4},
+          "relationship": {"trust": 0.3}
+        },
+        {
+          "action": "comply",
+          "traits": {"agreeableness": 0.4, "extraversion": -0.3},
+          "goals": {"autonomy": -0.5, "security": 0.4},
+          "relationship": {"fear": 0.8, "obligation": 0.5}
+        },
+        {
+          "action": "hide_disagreement",
+          "base": -0.2,
+          "visible": false,
+          "traits": {"honesty_humility": -0.5, "extraversion": -0.4},
+          "goals": {"autonomy": 0.2, "security": 0.2},
+          "relationship": {"fear": 0.5, "trust": -0.4}
+        }
+      ]
+    },
+    {
+      "id": "hidden_benefit",
+      "trigger": "unfair_benefit_offered",
+      "appraisal": "i_could_gain_unseen",
+      "motive": "fairness",
+      "stress": 10,
+      "emotions": {"fear": 0.1},
+      "strategies": [
+        {
+          "action": "decline_benefit",
+          "base": 0.2,
+          "traits": {"honesty_humility": 0.9, "conscientiousness": 0.2}
+        },
+        {
+          "action": "take_benefit",
+          "base": -0.4,
+          "visible": false,
+          "traits": {"honesty_humility": -1.0},
+          "state": {"stress": 0.3}
+        },
+        {
+          "action": "report_offer",
+          "base": -0.3,
+          "traits": {"honesty_humility": 0.5, "conscientiousness": 0.5, "extraversion": 0.2}
+        }
+      ]
+    },
+    {
+      "id": "dishonest_favor",
+      "trigger": "dishonest_favor_asked",
+      "appraisal": "loyalty_against_honesty",
+      "motive": "belonging",
+      "stress": 15,
+      "emotions": {"fear": 0.1, "sadness": 0.1},
+      "strategies": [
+        {
+          "action": "lie_for_them",
+          "base": -0.3,
+          "traits": {"honesty_humility": -0.8, "emotionality": 0.2},
+          "relationship": {"affection": 0.6, "obligation": 0.5}
+        },
+        {
+          "action": "offer_other_help",
+          "base": 0.1,
+          "traits": {"agreeableness": 0.4, "openness": 0.3, "conscientiousness": 0.2},
+          "relationship": {"affection": 0.4}
+        },
+        {
+          "action": "refuse_favor",
+          "traits": {"honesty_humility": 0.6, "agreeableness": -0.3},
+          "relationship": {"trust": -0.4}
+        }
+      ]
+    },
+    {
+      "id": "competence_challenged",
+      "trigger": "competence_challenged",
+      "when": "audience == 'public'",
+      "appraisal": "my_standing_is_in_doubt",
+      "motive": "belonging",
+      "stress": 15,
+      "emotions": {"shame": 0.3, "anger": 0.1},
+      "strategies": [
+        {
+          "action": "acknowledge_fault",
+          "base": -0.1,
+          "traits": {"honesty_humility": 0.6, "agreeableness": 0.4},
+          "relationship": {"respect": 0.4}
+        },
+        {
+          "action": "defend_record",
+          "traits": {"agreeableness": -0.4, "extraversion": 0.4},
+          "relationship": {"resentment": 0.4},
+          "state": {"anger": 0.4}
+        },
+        {
+          "action": "withdraw",
+          "base": -0.2,
+          "traits": {"extraversion": -0.7, "emotionality": 0.4},
+          "relationship": {"fear": 0.4},
+          "state": {"shame": 0.5}
+        }
+      ]
+    },
+    {
+      "id": "suspicious_companion",
+      "trigger": "suspicious_behavior",
+      "roles": ["target", "witness", "told"],
+      "appraisal": "they_may_be_a_threat",
+      "motive": "security",
+      "stress": 10,
+      "emotions": {"fear": 0.2},
+      "strategies": [
+        {
+          "action": "ask_directly",
+          "base": 0.1,
+          "traits": {"honesty_humility": 0.3, "extraversion": 0.4, "openness": 0.2},
+          "relationship": {"trust": 0.4}
+        },
+        {
+          "action": "watch_quietly",
+          "visible": false,
+          "traits": {"extraversion": -0.4, "conscientiousness": 0.3},
+          "relationship": {"trust": -0.5}
+        },
+        {
+          "action": "keep_distance",
+          "base": -0.2,
+          "traits": {"emotionality": 0.5, "openness": -0.2},
+          "relationship": {"trust": -0.5, "attachment_avoidance": 0.4}
+        }
+      ]
+    },
+    {
+      "id": "others_mistake",
+      "trigger": "mistake_harms_others",
+      "roles": ["target", "witness", "told"],
+      "appraisal": "someone_should_step_in",
+      "motive": "usefulness",
+      "stress": 10,
+      "emotions": {"fear": 0.1},
+      "strategies": [
+        {
+          "action": "step_in",
+          "energy": 20,
+          "traits": {"conscientiousness": 0.5, "extraversion": 0.3},
+          "beliefs": {"nobody_else_will": 0.6},
+          "state": {"stress": -0.3}
+        },
+        {
+          "action": "coach_them",
+          "energy": 5,
+          "traits": {"agreeableness": 0.4, "openness": 0.3},
+          "relationship": {"trust": 0.3}
+        },
+        {
+          "action": "leave_it_to_them",
+          "traits": {"conscientiousness": -0.4, "emotionality": 0.2},
+          "beliefs": {"nobody_else_will": -0.4},
+          "state": {"stress": 0.4}
+        }
+      ]
+    },
+    {
+      "id": "i_caused_harm",
+      "trigger": "harm_revealed",
+      "when": "fact('credible')",
+      "appraisal": "i_hurt_someone",
+      "motive": "fairness",
+      "stress": 15,
+      "emotions": {"guilt": 0.4, "shame": 0.2},
+      "strategies": [
+        {
+          "action": "apologize",
+          "traits": {"honesty_humility": 0.6, "agreeableness": 0.4},
+          "relationship": {"affection": 0.3},
+          "state": {"guilt": 0.4}
+        },
+        {
+          "action": "fix_it_quietly",
+          "energy": 15,
+          "traits": {"conscientiousness": 0.5, "extraversion": -0.3},
+          "state": {"guilt": 0.3}
+        },
+        {
+          "action": "explain_intent",
+          "traits": {"honesty_humility": -0.4, "extraversion": 0.3},
+          "relationship": {"resentment": 0.4},
+          "state": {"stress": 0.3}
+        }
+      ]
+    },
+    {
+      "id": "harm_claim_doubted",
+      "trigger": "harm_revealed",
+      "when": "not fact('credible')",
+      "appraisal": "i_am_being_blamed",
+      "motive": "fairness",
+      "stress": 10,
+      "emotions": {"anger": 0.2},
+      "strategies": [
+        {
+          "action": "ask_for_details",
+          "base": 0.2,
+          "traits": {"openness": 0.4, "agreeableness": 0.2},
+          "relationship": {"trust": 0.3}
+        },
+        {
+          "action": "explain_intent",
+          "traits": {"honesty_humility": -0.2, "extraversion": 0.3},
+          "relationship": {"resentment": 0.4}
+        }
+      ]
+    },
+    {
+      "id": "sincere_apology",
+      "trigger": "apologized_to",
+      "appraisal": "they_want_to_repair",
+      "motive": "belonging",
+      "stress": -5,
+      "emotions": {"anger": -0.1},
+      "strategies": [
+        {
+          "action": "accept_apology",
+          "traits": {"agreeableness": 0.7, "honesty_humility": 0.2},
+          "relationship": {"trust": 0.5, "resentment": -0.6}
+        },
+        {
+          "action": "accept_with_conditions",
+          "base": 0.1,
+          "traits": {"conscientiousness": 0.4, "agreeableness": -0.1},
+          "relationship": {"resentment": 0.2}
+        },
+        {
+          "action": "reject_apology",
+          "base": -0.4,
+          "traits": {"agreeableness": -0.7},
+          "relationship": {"resentment": 0.8, "trust": -0.4}
+        }
+      ]
+    }
+  ],
+  "relationship_rules": [
+    {"event": "unfair_order", "change": {"trust": -10, "respect": -10, "resentment": 15}},
+    {
+      "event": "competence_challenged",
+      "when": "not fact('valid')",
+      "change": {"trust": -5, "resentment": 15, "rivalry": 5}
+    },
+    {"event": "competence_challenged", "when": "fact('valid')", "change": {"resentment": 5}},
+    {"event": "dishonest_favor_asked", "change": {"trust": -5}},
+    {"event": "suspicious_behavior", "change": {"trust": -10}},
+    {"event": "promise_broken", "change": {"trust": -20, "resentment": 10}},
+    {"event": "promise_kept", "change": {"trust": 8, "respect": 4}},
+    {"event": "apologized_to", "when": "times('apologized_to') < 2", "change": {"trust": 6, "resentment": -12}},
+    {"event": "apologize", "change": {"trust": 6, "resentment": -12}},
+    {"event": "refuse_openly", "change": {"resentment": 10, "respect": 3}},
+    {"event": "acknowledge_fault", "change": {"trust": 5, "respect": 5}}
+  ]
+}
