@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 namespace GameKit.Unity
 {
     /// <summary>
-    /// Pause, manual rotating SaveSlots, and Journal overlay matching GameKit's ui/pause_menu.gd + journal_view.gd.
+    /// Pause, manual rotating SaveSlots, and Journal overlay.
     /// Esc toggles pause and restores the previous Time.timeScale on close.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour

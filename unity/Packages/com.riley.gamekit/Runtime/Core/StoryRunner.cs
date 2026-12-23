@@ -10,7 +10,7 @@ namespace GameKit.Core
     /// Game-neutral story core: loads a JSON story file, evaluates expressions and templates,
     /// turns paragraph lists into text, runs effect lists, builds choices, tracks cast state,
     /// checks static references, and round-trips versioned saves.
-    /// Behavioral parity port of GameKit's story/story_runner.gd.
+    /// Plays a branching story kept in one JSON file (format in story/README.md).
     /// </summary>
     public class StoryRunner
     {

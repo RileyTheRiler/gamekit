@@ -1,7 +1,7 @@
 """Make an anonymous background islander from a rigged cast member by repainting cloth and hair.
 
 Run in Blender background mode from the repo root:
-  blender -b --factory-startup -P addons/gamekit/pipeline/make_variant.py -- RIG.glb OUT.glb CLOTH_HEX HAIR_HEX [--scale S]
+  blender -b --factory-startup -P pipeline/make_variant.py -- RIG.glb OUT.glb CLOTH_HEX HAIR_HEX [--scale S]
 
 Skin is kept, mid and light non-skin texels take the cloth colour, dark texels the
 hair colour, so the painted folds survive. Skeleton, skin weights and the

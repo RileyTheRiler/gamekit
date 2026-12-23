@@ -1,6 +1,6 @@
 """Textured glb -> FBX with the texture embedded, for upload to the Mixamo auto-rigger.
 
-Usage: blender -b --factory-startup -P addons/gamekit/pipeline/glb_to_fbx.py -- IN.glb OUT.fbx
+Usage: blender -b --factory-startup -P pipeline/glb_to_fbx.py -- IN.glb OUT.fbx
 """
 import sys, bpy
 src, dst = sys.argv[sys.argv.index("--") + 1:][:2]

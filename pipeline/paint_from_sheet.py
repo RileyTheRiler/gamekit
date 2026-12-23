@@ -1,11 +1,11 @@
 """Paint a character mesh from its turnaround sheet by orthographic projection, then bake one texture.
 
 Usage:
-  blender -b --factory-startup -P addons/gamekit/pipeline/paint_from_sheet.py -- MESH.glb FRONT.png SIDE.png SIDE_MIRROR.png BACK.png OUT.glb RENDER_DIR [TEX_SIZE]
+  blender -b --factory-startup -P pipeline/paint_from_sheet.py -- MESH.glb FRONT.png SIDE.png SIDE_MIRROR.png BACK.png OUT.glb RENDER_DIR [TEX_SIZE]
 
 FRONT/SIDE/BACK are the sheet views with transparent backgrounds (alpha marks the silhouette;
 colour may bleed past it). SIDE shows the character's left side, facing image-left.
-The mesh faces -Y with feet at z=0 (as addons/gamekit/pipeline/cleanup_mesh.py leaves it).
+The mesh faces -Y with feet at z=0 (as pipeline/cleanup_mesh.py leaves it).
 Each view is fitted to the mesh by matching the silhouette's bounding box, projected along its axis,
 blended by vertex normal, and baked with Cycles into one texture on a fresh smart-UV layout.
 SIDE_MIRROR is the side view with one-sided details (the elbow patch) painted out; it is mirrored

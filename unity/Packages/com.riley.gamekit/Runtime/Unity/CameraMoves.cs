@@ -3,7 +3,7 @@ using UnityEngine;
 namespace GameKit.Unity
 {
     /// <summary>
-    /// Camera helpers for third-person story scenes, matching GameKit's staging/camera_moves.gd.
+    /// Camera helpers for third-person story scenes: cut to a shot, or ease-follow.
     /// </summary>
     public static class CameraMoves
     {

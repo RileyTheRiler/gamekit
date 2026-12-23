@@ -3,6 +3,19 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-22 UTC): Unity only
+
+- Removed the Godot kit: `staging/`, `starter/`, `testing/`, `ui/`, `visuals/`, the `.gd` files in
+  `story/` and `tests/`, `new_game.sh`, `tests/run_all.sh`, `tests/verify_lab.sh`, `tests/fixtures/`
+  and the Godot CI job. Last present at `e640d07`. Entries below describe that code.
+- Kept `story/example_story.json` and `tests/cast_scene.json`: the C# core tests play them.
+- No Unity version yet: reach, kneel and hold-prop poses; the graybox set builder; the mechanics
+  lab; WASD wall sliding; dialogue portraits and fade; pause menu overwrite and load prompts,
+  return to title and keyboard focus; ORM maps on `metal`; and in the model check, facing,
+  looping and empty clips, the command line and CSV log.
+- CI now runs the C# core tests with .NET 9, the templates check and the new
+  `tests/unity_only_test.sh`, which fails if a Godot file is tracked.
+
 ## Unreleased (2026-12-18 UTC): AI-team templates
 
 - New `templates/`: a game-neutral starter `AGENTS.md` (Builder A logic / Builder B visuals /

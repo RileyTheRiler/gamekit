@@ -1,7 +1,7 @@
 # ChatGPT Role Notes (Pipeline, Shaders, Materials, Moods, UI)
 
 - **Owns:** `pipeline/`, `unity/Packages/com.riley.gamekit/Shaders/`, `MaterialLibrary.cs`, `MoodPresets.cs`, UI styling, and Blender scripts on `visuals/*` or `assets/*` branches.
-- **Do not edit:** `Runtime/Core/`, `WalkArea.cs`, `CameraMoves.cs`, `CastDirector.cs`, `story/`, `staging/`, `NOW.md`, or other roles' notes.
+- **Do not edit:** `Runtime/Core/`, `WalkArea.cs`, `CameraMoves.cs`, `CastDirector.cs`, `story/`, `NOW.md`, or other roles' notes.
 
 ## Project Lessons
 - Unity `6000.7.0f1` + URP `17.7.0` on Tardis (RTX 5050 D3D12) uses Forward+: HLSL shaders supporting additional lights must include `_CLUSTER_LIGHT_LOOP` and `_ADDITIONAL_LIGHT_SHADOWS`, and unpack normal maps via `UnpackNormal` for DX12 BC5/DXT5nm textures.

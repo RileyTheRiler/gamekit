@@ -1,7 +1,7 @@
 """Turnaround sheet -> raw character mesh with Hunyuan3D-2mv (free, local, no API).
 
 Usage (hy3d venv; HY3DGEN_MODELS points at the folder holding tencent/Hunyuan3D-2mv):
-  python -I addons/gamekit/pipeline/make_mesh.py SHEET.png OUT_DIR NAME [--side-faces right|left] [--no-mesh]
+  python -I pipeline/make_mesh.py SHEET.png OUT_DIR NAME [--side-faces right|left] [--no-mesh]
 
 The sheet is a row of views on a plain light ground in the order front, side, back, (three-quarter),
 as concept turnaround sheets usually come. Views are found by scanning columns for

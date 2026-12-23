@@ -4,8 +4,8 @@ Reusable narrative, staging, save, and testing package (`com.riley.gamekit`) for
 
 ## Layout
 - `Packages/com.riley.gamekit/Runtime/Core/` — Engine-agnostic C# core (`Mulberry32`, `StoryRunner`, `StoryExpression`, `StoryJson`, `SaveSlot`, `Journal`, `ActivityPicker`, `SocialMemory`, `StoryWalk`). Zero Unity dependencies; runs identically inside Unity and offline CLI tests.
-- `Packages/com.riley.gamekit/Runtime/Unity/` — Unity URP runtime (`MoodPresets`, `WalkArea`, `DialogueBox`, `StarterController`).
-- `Packages/com.riley.gamekit/Editor/` — Code-driven Editor builders (`GameKitStarterBuilder`).
+- `Packages/com.riley.gamekit/Runtime/Unity/` — Unity URP runtime (`WalkArea`, `CastDirector`, `CameraMoves`, `CharacterRigPlayer`, `MoodPresets`, `MaterialLibrary`, `DialogueBox`, `PauseMenu`, `StarterController`).
+- `Packages/com.riley.gamekit/Editor/` — Code-driven Editor builders (`GameKitStarterBuilder`), the model check (`AssetCheck`) and GPU captures (`GameKitVisualVerify`).
 - `Packages/com.riley.gamekit/Tests/EditMode/` — NUnit EditMode tests (`CoreParityTests`).
 - `StarterProject/` — Playable Unity 6 URP starter project referencing `com.riley.gamekit` locally (`Assets/Scenes/Starter.unity` + `Assets/Data/story.json`).
 - `run_core_tests.ps1` — ~1-second offline C# parity tests against `story/example_story.json` and `tests/cast_scene.json` (works even while Unity Editor is open).
@@ -25,6 +25,25 @@ powershell -ExecutionPolicy Bypass -File unity/run_core_tests.ps1
 # Real Unity 6000.7 EditMode tests (~23 s, close Unity Editor first):
 powershell -ExecutionPolicy Bypass -File unity/run_unity_tests.ps1
 ```
+
+On Linux or macOS, and in CI, `dotnet run --project unity/Tests.DotNet` runs the same core tests with the .NET 9 SDK.
+
+## Model Check
+`GameKit.Editor.AssetCheck.CheckAsset("Assets/.../model.glb")` returns a report with `Errors` and `Warnings`. Pass `new AssetCheck.Rules { IsProp = true }` for props, which skips the skeleton, clip and height checks.
+
+| Check | Default |
+| --- | --- |
+| 16 humanoid bones, by Mixamo or kit autorig names | always for characters |
+| A `SkinnedMeshRenderer` | always for characters |
+| Clips (a `-loop` ending is ignored) | `idle`, `walk` |
+| Triangles in all meshes | 20,000 |
+| Largest texture side | 2048 px |
+| Height | 0.5 to 2.3 m |
+| Lowest point from y = 0 | 0.08 m |
+| Every renderer has a material | always |
+| `FILE.asset.json` beside it with `source` and `license` | error with no source, warning with no license |
+
+The CC0 box figures in `StarterProject/Assets/Fixtures` are test models: `figure_ok` and `crate_ok` pass, and each other one breaks one rule.
 
 ## Rebuild Starter Scene from Code
 ```powershell

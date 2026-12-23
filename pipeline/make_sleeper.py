@@ -1,12 +1,12 @@
 """Pose a rigged islander asleep on a bedroll and drape a cloth-simulated quilt over them.
 
 Run in Blender background mode from the repo root:
-  blender -b --factory-startup -P addons/gamekit/pipeline/make_sleeper.py -- RIG.glb OUT.glb QUILT_HEX [--scale S] [--seed N] [--hands chest|sides]
+  blender -b --factory-startup -P pipeline/make_sleeper.py -- RIG.glb OUT.glb QUILT_HEX [--scale S] [--seed N] [--hands chest|sides]
 
 The output holds two meshes: Body (posed, static, original texture) and Quilt
 (painted patchwork with a turned-down linen hem). The quilt origin sits on the
-mattress top so Godot can scale it on Y for breathing. Blender +Y becomes
-Godot -Z, so the head lies toward Godot's pillow at negative Z.
+mattress top so the game can scale it on Y for breathing. Blender +Y becomes
+glTF -Z, so the head lies toward a pillow at negative Z in the glTF file.
 """
 import argparse
 import math
@@ -16,7 +16,7 @@ import sys
 import bpy
 from mathutils import Matrix, Vector
 
-MATTRESS = (0.75, 1.95, 0.09)  # matches shore.gd _sleeper box
+MATTRESS = (0.75, 1.95, 0.09)  # matches the game's mattress box
 
 
 def args():
@@ -279,7 +279,7 @@ def main():
     body.name = "Body"
     if a.tint:
         retint(body, a.tint)
-    # Stand -> lie on the back, head toward +Y (Godot -Z), face up.
+    # Stand -> lie on the back, head toward +Y (glTF -Z), face up.
     body.data.transform(Matrix.Rotation(math.radians(-90), 4, "X") @ Matrix.Scale(a.scale, 4))
     body.data.update()
     proxy.data.transform(Matrix.Rotation(math.radians(-90), 4, "X") @ Matrix.Scale(a.scale, 4))

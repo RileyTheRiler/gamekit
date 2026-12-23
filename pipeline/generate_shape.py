@@ -1,7 +1,7 @@
 """Generate a raw character mesh from a turnaround sheet with Hunyuan3D-2 (free, local, no API).
 
 Usage (from the hy3d venv; HY3DGEN_MODELS points at the folder holding tencent/Hunyuan3D-2mv):
-  python -I addons/gamekit/pipeline/generate_shape.py SHEET.png OUT_DIR mv|mini
+  python -I pipeline/generate_shape.py SHEET.png OUT_DIR mv|mini
 
 Crops the front and back views from the 1536x1024 sheet, removes the background, and runs the
 multiview model (mv) or the single-image mini model (front only). Seed 12345, 30 steps, octree 256.

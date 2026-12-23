@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GameKit.Unity
 {
     /// <summary>
-    /// Cached URP material presets matching GameKit's visuals/material_library.gd:
+    /// Cached URP material presets:
     /// stone, wet_stone, wood, plaster, foliage, metal.
     /// </summary>
     public sealed class MaterialLibrary

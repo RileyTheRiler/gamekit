@@ -1,6 +1,6 @@
 # Character pipeline
 
-Turnaround sheet to a rigged, painted, animated `.glb`. All free and local: Hunyuan3D-2mv for the mesh, Blender 5.3 for the rest. No paid APIs. Godot ignores this folder (`.gdignore`).
+Turnaround sheet to a rigged, painted, animated `.glb`. All free and local: Hunyuan3D-2mv for the mesh, Blender 5.3 for the rest. No paid APIs.
 
 ## Needs
 
@@ -41,7 +41,7 @@ Use `--no-mesh` to reuse the raw mesh from an earlier run (fast; only Blender st
 
 ## Check the result
 
-Run `GameKit.Editor.AssetCheck` in Unity (or legacy `testing/check_assets.gd` in Godot), then verify idle/walk/talk/sit playback on the imported `.glb`. Review renders land in `WORK_DIR`.
+Run `GameKit.Editor.AssetCheck` in Unity, then verify idle/walk/talk/sit playback on the imported `.glb`. Review renders land in `WORK_DIR`.
 
 ## Style lock & proportion rules
 

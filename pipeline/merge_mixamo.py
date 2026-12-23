@@ -1,7 +1,7 @@
 """Merge Mixamo downloads (each 'FBX Binary, With Skin') into one glTF with idle/walk/talk loops.
 
 Usage:
-  blender -b --factory-startup -P addons/gamekit/pipeline/merge_mixamo.py -- IDLE.fbx WALK.fbx TALK.fbx ALBEDO.png OUT.glb RENDER_DIR
+  blender -b --factory-startup -P pipeline/merge_mixamo.py -- IDLE.fbx WALK.fbx TALK.fbx ALBEDO.png OUT.glb RENDER_DIR
 
 The first file supplies the mesh and skeleton; the other two only their actions (Mixamo uses the same
 bone names for every download of one character). Mixamo drops the texture, so the baked albedo is
