@@ -10,6 +10,7 @@
   - Forward+ `_CLUSTER_LIGHT_LOOP` / `_ADDITIONAL_LIGHT_SHADOWS` + `UnpackNormal` DX12 normal-map unpacking on `WetGround` and `TriplanarSurface`; zero compiler warnings.
   - `powershell -ExecutionPolicy Bypass -File unity/run_unity_tests.ps1`: **11/11 PASS** (~14–21 s).
   - `powershell -ExecutionPolicy Bypass -File unity/run_core_tests.ps1`: **7/7 PASS** (~1 s offline, `/warnaserror`).
+- **NPC personalities (PR #12, merged 2026-12-23):** 14/14 core suites PASS in the cloud (.NET and Mono at C# 5). Not run in Unity yet: on Tardis, run `unity/run_core_tests.ps1` and `unity/run_unity_tests.ps1` (2 new EditMode tests), then commit the `.meta` files Unity generates for the 7 new `.cs` files.
 - **Common Dream Unity 6000.7 (`common-dream-3d` `main`):**
   - `unity/run_replay_check.ps1`: **27,000/27,000 IDENTICAL** (transcript SHA-256) in **6.63 s**, 0 errors; **4,096/4,096** Days 12–14 continuation replays PASS.
   - `unity/run_unity_checks.ps1`: `BuildAllScenes` exit 0, **5/5** EditMode PASS (all 7 cast `.glb`s pass `AssetCheck`, portraits/cards load from `Resources`), and inspected RTX 5050 renders (`quay_night`, `quay_dawn`, `quay_rain`, `bakery_lamplight`).
