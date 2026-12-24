@@ -60,16 +60,7 @@ namespace GameKit.Unity
             var q = new Vector2(b.x, b.z);
             for (int i = 0; i < Obstacles.Count; i++)
             {
-                var r = Obstacles[i];
-                var c0 = new Vector2(r.xMin, r.yMin);
-                var c1 = new Vector2(r.xMax, r.yMin);
-                var c2 = new Vector2(r.xMax, r.yMax);
-                var c3 = new Vector2(r.xMin, r.yMax);
-                if (SegmentsIntersect(p, q, c0, c1) ||
-                    SegmentsIntersect(p, q, c1, c2) ||
-                    SegmentsIntersect(p, q, c2, c3) ||
-                    SegmentsIntersect(p, q, c3, c0))
-                    return false;
+                if (Crosses(p, q, Obstacles[i])) return false;
             }
             return true;
         }
@@ -114,6 +105,65 @@ namespace GameKit.Unity
 
             PullString(from, raw, outPath);
             return outPath.Count > 0;
+        }
+
+        /// <summary>
+        /// Finds the open floor closest to p, within maxDistance. With reachableFrom, only floor that can
+        /// be walked to from there counts. Use it for spots inside furniture, such as a chair.
+        /// </summary>
+        public bool TryFindOpenNear(Vector3 p, float maxDistance, Vector3? reachableFrom, out Vector3 spot)
+        {
+            spot = p;
+            HashSet<Vector2Int> reachable = null;
+            if (reachableFrom.HasValue)
+            {
+                reachable = ReachableCells(reachableFrom.Value);
+                if (reachable == null) return false;
+            }
+            int reach = Mathf.CeilToInt(maxDistance / Cell);
+            var center = new Vector2Int(Mathf.RoundToInt(p.x / Cell), Mathf.RoundToInt(p.z / Cell));
+            float best = maxDistance * maxDistance;
+            bool found = false;
+            for (int dx = -reach; dx <= reach; dx++)
+            {
+                for (int dz = -reach; dz <= reach; dz++)
+                {
+                    var c = new Vector2Int(center.x + dx, center.y + dz);
+                    var at = new Vector3(c.x * Cell, p.y, c.y * Cell);
+                    float d = (at - p).sqrMagnitude;
+                    if (d > best || (found && d == best) || !IsCellOpen(c)) continue;
+                    if (reachable != null && !reachable.Contains(c)) continue;
+                    best = d;
+                    spot = at;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        private HashSet<Vector2Int> ReachableCells(Vector3 from)
+        {
+            from.y = 0f;
+            var start = FindNearestOpen(from, int.MinValue, int.MaxValue, int.MinValue, int.MaxValue);
+            if (!start.HasValue) return null;
+            var seen = new HashSet<Vector2Int> { start.Value };
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(start.Value);
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                for (int side = 0; side < 4; side++)
+                {
+                    var next = new Vector2Int(c.x + (side == 0 ? 1 : side == 1 ? -1 : 0), c.y + (side == 2 ? 1 : side == 3 ? -1 : 0));
+                    // Cells outside Limits are never open, so this always ends.
+                    if (!seen.Contains(next) && IsCellOpen(next))
+                    {
+                        seen.Add(next);
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+            return seen;
         }
 
         /// <summary>
@@ -563,18 +613,34 @@ namespace GameKit.Unity
             }
         }
 
-        private static bool SegmentsIntersect(Vector2 p1, Vector2 p2, Vector2 q1, Vector2 q2)
+        /// <summary>
+        /// True when any point of the line from p to q is inside the rect. Like Rect.Contains, the min
+        /// edges count as inside and the max edges don't, so a clear line is one an actor can walk.
+        /// </summary>
+        private static bool Crosses(Vector2 p, Vector2 q, Rect r)
         {
-            float d1 = Cross(q2 - q1, p1 - q1);
-            float d2 = Cross(q2 - q1, p2 - q1);
-            float d3 = Cross(p2 - p1, q1 - p1);
-            float d4 = Cross(p2 - p1, q2 - p1);
-            if (((d1 > 0f && d2 < 0f) || (d1 < 0f && d2 > 0f)) &&
-                ((d3 > 0f && d4 < 0f) || (d3 < 0f && d4 > 0f)))
-                return true;
-            return false;
+            float enter = 0f, exit = 1f;
+            bool enterInside = true, exitInside = true;
+            return Clip(p.x, q.x - p.x, r.xMin, r.xMax, ref enter, ref enterInside, ref exit, ref exitInside)
+                && Clip(p.y, q.y - p.y, r.yMin, r.yMax, ref enter, ref enterInside, ref exit, ref exitInside)
+                && (enter < exit || (enter == exit && enterInside && exitInside));
         }
 
-        private static float Cross(Vector2 a, Vector2 b) { return a.x * b.y - a.y * b.x; }
+        /// <summary>Narrows the part of the line, from 0 to 1, that lies between min and max on one axis.</summary>
+        private static bool Clip(float start, float delta, float min, float max,
+            ref float enter, ref bool enterInside, ref float exit, ref bool exitInside)
+        {
+            if (delta == 0f) return start >= min && start < max;
+            float atMin = (min - start) / delta;
+            float atMax = (max - start) / delta;
+            float first = delta > 0f ? atMin : atMax;
+            float last = delta > 0f ? atMax : atMin;
+            // Only the end that lies on the min edge is inside.
+            if (first > enter) { enter = first; enterInside = delta > 0f; }
+            else if (first == enter) enterInside &= delta > 0f;
+            if (last < exit) { exit = last; exitInside = delta < 0f; }
+            else if (last == exit) exitInside &= delta < 0f;
+            return true;
+        }
     }
 }

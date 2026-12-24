@@ -50,7 +50,8 @@ var action = picker.Choose("host", new List<Dictionary<string, object>>
 Each option needs a unique string id in its channel. Highest eligible priority wins,
 then weighted random selection avoids an immediate repeat when possible. Pass only
 currently feasible actions. The caller executes the returned dictionary, or waits
-on an empty result. Extra fields can hold routes, animation names or lines.
+on an empty result. Extra fields can hold routes, animation names or lines. Include `Snapshot()`
+in a save and call `Restore(data)` on load; set `Facts` again yourself.
 
 ### Social memory
 
@@ -65,7 +66,7 @@ call it both ways for mutual changes, and read `Affinity(a, b)` when building ac
 ### Durable story saves
 
 Use one `new SaveSlot(pathPrefix)` per slot. Call `slot.SaveText(runner.ToSave(extra))` and check
-the boolean result. Put RNG state, social memory snapshots and any pending actions in `extra`. On
+the boolean result. Put RNG state, activity picker and social memory snapshots and any pending actions in `extra`. On
 startup, `slot.LoadText()` returns the newest checksum-valid text or an empty string. Select the
 matching story runner before calling `FromSave(text)`, and check for a null result. Two generations
 rotate under the path prefix. `slot.Recovered` says a damaged generation was detected. Use a

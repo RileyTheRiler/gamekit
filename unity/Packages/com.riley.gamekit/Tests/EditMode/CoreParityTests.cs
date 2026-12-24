@@ -121,6 +121,102 @@ namespace GameKit.Tests
         }
 
         [Test]
+        public void WalkArea_NeverPlansThroughAnObstacleCorner()
+        {
+            var go = new GameObject("WalkCornerTest");
+            var actor = new GameObject("Walker");
+            try
+            {
+                var walk = go.AddComponent<WalkArea>();
+                walk.Limits = new Rect(-5f, -5f, 10f, 10f);
+                walk.Obstacles.Add(new Rect(-1f, -1f, 2f, 2f));
+
+                Assert.IsFalse(walk.ClearLine(new Vector3(-3f, 0f, -3f), new Vector3(3f, 0f, 3f)), "corner to corner");
+                Assert.IsFalse(walk.ClearLine(new Vector3(3f, 0f, -3f), new Vector3(-3f, 0f, 3f)), "other corners");
+                Assert.IsFalse(walk.ClearLine(new Vector3(-1f, 0f, -3f), new Vector3(-1f, 0f, 3f)), "along the blocked edge");
+                Assert.IsTrue(walk.ClearLine(new Vector3(1f, 0f, -3f), new Vector3(1f, 0f, 3f)), "along the open edge");
+                Assert.IsTrue(walk.ClearLine(new Vector3(-3f, 0f, -3f), new Vector3(3f, 0f, -3f)), "open floor");
+
+                // Every whole-metre pair on two sides of the block must be walkable to the end.
+                for (int a = -4; a <= 4; a++)
+                {
+                    for (int b = -4; b <= 4; b++)
+                    {
+                        var goal = new Vector3(b, 0f, 3f);
+                        actor.transform.position = new Vector3(a, 0f, -3f);
+                        Assert.IsTrue(walk.PlanTo(actor.transform.position, goal));
+                        for (int i = 0; i < 400 && walk.Path.Count > 0; i++)
+                            walk.MoveActor(actor.transform, Vector2.zero, 0.05f);
+                        Assert.Less((actor.transform.position - goal).magnitude, 0.1f, a + " to " + b + " got stuck");
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(actor);
+            }
+        }
+
+        [Test]
+        public void CastDirector_SummonFinishesWithBlockedAndUnreachableSeats()
+        {
+            var root = new GameObject("CastSeatTest");
+            var npcA = new GameObject("NpcA");
+            var npcB = new GameObject("NpcB");
+            try
+            {
+                var walk = root.AddComponent<WalkArea>();
+                walk.Limits = new Rect(-5f, -5f, 10f, 10f);
+                walk.Obstacles.Add(new Rect(-0.4f, -0.4f, 0.8f, 0.8f)); // a chair
+                walk.Obstacles.Add(new Rect(2f, -5f, 0.5f, 10f));       // a wall across the room
+
+                var director = root.AddComponent<CastDirector>();
+                director.WalkArea = walk;
+                npcA.transform.position = new Vector3(-3f, 0f, -3f);
+                npcB.transform.position = new Vector3(-3f, 0f, 3f);
+                var chair = new Vector3(0f, 0f, 0f);
+                director.Register("a", npcA.transform, chair);
+                director.Register("b", npcB.transform, new Vector3(4f, 0f, 0f));
+
+                int finished = 0;
+                var missed = new List<string>();
+                director.AllMembersSeated += () => finished++;
+                director.SeatUnreachable += id => missed.Add(id);
+                director.SummonAll(new Vector3(0f, 0f, 4f));
+                float biggestStep = 0f;
+                for (int i = 0; i < 400 && !director.AllSeated; i++)
+                {
+                    Vector3 before = npcA.transform.position;
+                    director.Step(0.05f);
+                    biggestStep = Mathf.Max(biggestStep, (npcA.transform.position - before).magnitude);
+                }
+
+                Assert.AreEqual(1, finished, "the summon should finish");
+                CollectionAssert.AreEqual(new[] { "b" }, missed);
+                Assert.Less((npcA.transform.position - chair).magnitude, 0.1f, "A should sit on the chair");
+                Assert.Less(biggestStep, 0.2f, "A should step onto the chair, not jump");
+                Assert.Less((npcB.transform.position - new Vector3(-3f, 0f, 3f)).magnitude, 0.01f, "B should stay put");
+
+                // Someone sitting on furniture must be able to get up and go to an open seat.
+                director.DismissSummon();
+                var open = new Vector3(-3f, 0f, -3f);
+                director.SummonAll(Vector3.zero, new Dictionary<string, Vector3> { { "a", open }, { "b", new Vector3(-3f, 0f, 2f) } });
+                for (int i = 0; i < 400 && !director.AllSeated; i++)
+                    director.Step(0.05f);
+                Assert.AreEqual(2, finished, "the second summon should finish");
+                Assert.AreEqual(1, missed.Count, "both second seats are reachable");
+                Assert.Less((npcA.transform.position - open).magnitude, 0.1f, "A should leave the chair");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(npcA);
+                UnityEngine.Object.DestroyImmediate(npcB);
+            }
+        }
+
+        [Test]
         public void MoodPresets_AppliesAllFourPalettesAndVolume()
         {
             var go = new GameObject("MoodTest");

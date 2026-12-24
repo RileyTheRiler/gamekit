@@ -28,13 +28,15 @@ plus whatever the game adds in `TryCallCustomMethod`.
 ## Effects
 `["flag", k, v?]`, `["set", key, v]`, `["add", key, n]`, `["push", key, v]`, `["push_all", key, list]`,
 `["floor", key, n]`, `["if", expr, then, else?]`, `["do", macro]`. Override `OnEffect(op, it)` for more.
+`add` and `floor` keep decimals, and a whole result such as 2.0 is stored as 2.
 
 ## Check
 `unity/run_core_tests.ps1` (or `dotnet run --project unity/Tests.DotNet`) plays `example_story.json` and
 `tests/cast_scene.json` with no game loaded, and covers cast, saves and error reporting.
 
 ## Errors
-Errors (a missing node, an out-of-range choice, `add`/`push` on a missing state key, an unknown macro
+Errors (a missing node, an out-of-range choice, `add`/`push` on a missing state key,
+`push` onto something that is not a list, an unknown macro
 or table) go to `Errors` with the node they happened at, and `Enter`/`Choose` return an empty view instead of
 crashing. StoryWalk lists those runs as stuck, with their seed.
 

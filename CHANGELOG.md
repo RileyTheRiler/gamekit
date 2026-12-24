@@ -3,6 +3,20 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-24 UTC): audit fixes
+
+- `WalkArea.ClearLine` no longer passes through the exact corners or along the blocked edges of an
+  obstacle, which left actors walking on the spot. New `TryFindOpenNear`.
+- `CastDirector.SummonAll` always finishes. Members step onto seats inside an obstacle (within
+  `SeatReach`, 1 m) and off them again. Members with no route stay put and raise `SeatUnreachable`;
+  `AllMembersSeated` now means everyone who can get there has.
+- `NpcSim.MaxActionsPerChain` (3; 0 for no limit) stops NPCs answering each other forever. At the
+  limit an NPC's visible actions are blocked with the reason `chain limit`. Older saves still load.
+- `ActivityPicker` has `Snapshot` and `Restore`.
+- Story files, `add` and `floor` keep decimals instead of cutting them off, and `push` onto something
+  that is not a list is reported in `Errors` instead of crashing. Whole-number stories play the same.
+- 3 new core suites and 2 new EditMode tests.
+
 ## Unreleased (2026-12-22 UTC): Unity only
 
 - Removed the Godot kit: `staging/`, `starter/`, `testing/`, `ui/`, `visuals/`, the `.gd` files in

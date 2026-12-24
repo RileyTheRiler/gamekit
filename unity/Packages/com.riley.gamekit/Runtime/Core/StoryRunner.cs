@@ -448,27 +448,24 @@ namespace GameKit.Core
                             Fail("effect " + kind + " on missing state key '" + key + "' at node " + StoryJson.FormatValue(nodeId));
                             continue;
                         }
-                        if (kind == "add")
+                        if (kind == "add" || kind == "floor")
                         {
-                            var cur = State[key];
-                            var delta = Arg(op, 2, it);
-                            State[key] = StoryJson.AsLong(cur) + StoryJson.AsLong(delta);
+                            State[key] = AddOrFloor(kind == "add", State[key], Arg(op, 2, it));
+                            break;
                         }
-                        else if (kind == "push")
+                        var target = State[key] as List<object>;
+                        if (target == null)
                         {
-                            ((List<object>)State[key]).Add(Arg(op, 2, it));
+                            object nodeId = null;
+                            State.TryGetValue("node", out nodeId);
+                            Fail("effect " + kind + " on state key '" + key + "', which is not a list, at node " + StoryJson.FormatValue(nodeId));
+                            continue;
                         }
-                        else if (kind == "push_all")
-                        {
-                            var toAdd = Arg(op, 2, it) as List<object>;
-                            if (toAdd != null) ((List<object>)State[key]).AddRange(toAdd);
-                        }
-                        else if (kind == "floor")
-                        {
-                            long cur = StoryJson.AsLong(State[key]);
-                            long flr = StoryJson.AsLong(Arg(op, 2, it));
-                            State[key] = Math.Max(cur, flr);
-                        }
+                        var arg = Arg(op, 2, it);
+                        if (kind == "push")
+                            target.Add(arg);
+                        else if (arg is List<object>)
+                            target.AddRange((List<object>)arg);
                         break;
                     }
                     case "if":
@@ -502,6 +499,20 @@ namespace GameKit.Core
                         break;
                 }
             }
+        }
+
+        /// <summary>Whole numbers stay whole; a decimal on either side keeps the decimals.</summary>
+        private static object AddOrFloor(bool add, object current, object amount)
+        {
+            if (!(current is double || current is float || amount is double || amount is float))
+            {
+                long a = StoryJson.AsLong(current);
+                long b = StoryJson.AsLong(amount);
+                return add ? a + b : Math.Max(a, b);
+            }
+            double x = StoryJson.AsDouble(current);
+            double y = StoryJson.AsDouble(amount);
+            return StoryJson.ToWholeNumbers(add ? x + y : Math.Max(x, y));
         }
 
         protected virtual bool OnEffect(List<object> op, object it) { return false; }
