@@ -146,5 +146,45 @@ namespace GameKit.Core
 
             return result;
         }
+
+        /// <summary>Everything needed to carry on after a load, except Facts, which the game sets.</summary>
+        public Dictionary<string, object> Snapshot()
+        {
+            var events = new Dictionary<string, object>();
+            foreach (var kv in _events) events[kv.Key] = kv.Value;
+            var readyAt = new Dictionary<string, object>();
+            foreach (var channel in _readyAt)
+            {
+                var timers = new Dictionary<string, object>();
+                foreach (var kv in channel.Value) timers[kv.Key] = kv.Value;
+                readyAt[channel.Key] = timers;
+            }
+            var last = new Dictionary<string, object>();
+            foreach (var kv in _last) last[kv.Key] = kv.Value;
+            return new Dictionary<string, object>
+            {
+                { "rng", (long)_rng.State }, { "now", Now }, { "events", events }, { "ready_at", readyAt }, { "last", last }
+            };
+        }
+
+        public void Restore(Dictionary<string, object> data)
+        {
+            _rng.State = (uint)StoryJson.AsLong(data["rng"]);
+            Now = StoryJson.AsDouble(data["now"]);
+            _events.Clear();
+            foreach (var kv in (Dictionary<string, object>)data["events"])
+                _events[kv.Key] = StoryJson.AsDouble(kv.Value);
+            _readyAt.Clear();
+            foreach (var channel in (Dictionary<string, object>)data["ready_at"])
+            {
+                var timers = new Dictionary<string, double>();
+                foreach (var kv in (Dictionary<string, object>)channel.Value)
+                    timers[kv.Key] = StoryJson.AsDouble(kv.Value);
+                _readyAt[channel.Key] = timers;
+            }
+            _last.Clear();
+            foreach (var kv in (Dictionary<string, object>)data["last"])
+                _last[kv.Key] = (string)kv.Value;
+        }
     }
 }

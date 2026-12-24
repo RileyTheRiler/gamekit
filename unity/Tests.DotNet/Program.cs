@@ -38,9 +38,11 @@ namespace GameKit.Tests.DotNet
             RunSuite("mulberry32", TestMulberry32);
             RunSuite("story_runner", () => TestStoryRunner(exampleStory));
             RunSuite("cast_saves_refs", () => TestCastAndSaves(castScene));
+            RunSuite("story_numbers", TestStoryNumbers);
             RunSuite("save_slot", TestSaveSlot);
             RunSuite("journal", TestJournal);
             RunSuite("activity_picker", TestActivityPicker);
+            RunSuite("activity_picker_saves", TestActivityPickerSaves);
             RunSuite("social_memory", TestSocialMemory);
             RunSuite("npc_library_errors", () => TestNpcLibraryErrors(npcs, scenarios));
             RunSuite("npc_relationships", TestNpcRelationships);
@@ -48,11 +50,12 @@ namespace GameKit.Tests.DotNet
             RunSuite("npc_choice", () => TestNpcChoice(npcs, scenarios));
             RunSuite("npc_state_and_memory", () => TestNpcStateAndMemory(npcs));
             RunSuite("npc_replay_and_saves", () => TestNpcReplayAndSaves(npcs));
+            RunSuite("npc_chain_limit", TestNpcChainLimit);
             RunSuite("npc_scenarios", () => TestNpcScenarios(npcs, scenarios));
 
             if (_failures == 0)
             {
-                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (14/14)");
+                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (17/17)");
                 return 0;
             }
             Console.Error.WriteLine("FAILED: " + _failures + " suite(s)");
@@ -393,6 +396,35 @@ namespace GameKit.Tests.DotNet
             Assert(oob.Choose(oob.State, 5).Count == 0 && oob.Errors.Count == 1, "bad choice index");
         }
 
+        private static void TestStoryNumbers()
+        {
+            var r = new StoryRunner();
+            Assert(r.LoadStoryText(@"{ ""nodes"": {}, ""half"": 0.5, ""whole"": 2.0, ""list"": [1, -1.25] }"), "load");
+            AssertEq("decimal in a story file", r.Data["half"], 0.5);
+            Assert(r.Data["whole"] is long, "2.0 in a story file is a whole number");
+            AssertEq("decimal in a list", r.Data["list"], new List<object> { 1L, -1.25 });
+
+            Action<string, string, object> run = (op, key, arg) =>
+                r.RunFx(new List<object> { new List<object> { op, key, arg } });
+            r.State["trust"] = 0L;
+            for (int i = 0; i < 9; i++) run("add", "trust", 0.5);
+            AssertEq("0.5 added nine times", r.State["trust"], 4.5);
+            run("add", "trust", 0.5);
+            Assert(r.State["trust"] is long && (long)r.State["trust"] == 5, "a whole total is a whole number");
+            run("add", "trust", 2L);
+            AssertEq("whole add", r.State["trust"], 7L);
+            run("floor", "trust", 7.5);
+            AssertEq("decimal floor", r.State["trust"], 7.5);
+            run("floor", "trust", 3L);
+            AssertEq("floor keeps a higher decimal", r.State["trust"], 7.5);
+            Assert(r.Errors.Count == 0, string.Join("; ", r.Errors));
+
+            run("push", "trust", 1L);
+            run("push_all", "trust", new List<object> { 1L });
+            Assert(r.Errors.Count == 2 && r.Errors.All(e => e.Contains("'trust'")), "push onto a number is reported");
+            AssertEq("push onto a number changes nothing", r.State["trust"], 7.5);
+        }
+
         private static void TestSaveSlot()
         {
             string prefix = Path.Combine(Path.GetTempPath(), "gamekit_slot_" + Guid.NewGuid().ToString("N") + ".");
@@ -469,6 +501,46 @@ namespace GameKit.Tests.DotNet
             {
                 new Dictionary<string, object> { { "id", "never" }, { "weight", 0.0 } }
             }).Count == 0, "zero weight skipped");
+        }
+
+        private static void TestActivityPickerSaves()
+        {
+            var options = new List<Dictionary<string, object>>
+            {
+                new Dictionary<string, object> { { "id", "a" }, { "cooldown", 3.5 } },
+                new Dictionary<string, object> { { "id", "b" }, { "weight", 2.0 }, { "cooldown", 1.0 } },
+                new Dictionary<string, object> { { "id", "c" } },
+                new Dictionary<string, object> { { "id", "reply" }, { "event", "call" }, { "priority", 5L } }
+            };
+            Func<ActivityPicker, int, int, List<object>> play = (p, from, to) =>
+            {
+                var picks = new List<object>();
+                for (int i = from; i < to; i++)
+                {
+                    if (i % 7 == 0) p.NotifyEvent("call", 2.0);
+                    p.Advance(0.5);
+                    object id;
+                    picks.Add(p.Choose(i % 2 == 0 ? "host" : "guest", options).TryGetValue("id", out id) ? id : "");
+                }
+                return picks;
+            };
+            for (int cut = 1; cut < 40; cut++)
+            {
+                var whole = play(new ActivityPicker(5), 0, 60);
+                var first = new ActivityPicker(5);
+                play(first, 0, cut);
+                first.NotifyEvent("call", 3.0);
+                var control = new ActivityPicker(5);
+                play(control, 0, cut);
+                control.NotifyEvent("call", 3.0);
+
+                var loaded = new ActivityPicker(999);
+                loaded.NotifyEvent("stale", 100.0);
+                loaded.Restore((Dictionary<string, object>)StoryJson.Parse(StoryJson.Stringify(first.Snapshot())));
+                AssertEq("snapshot after load at " + cut, loaded.Snapshot(), first.Snapshot());
+                AssertEq("picks after load at " + cut, play(loaded, cut, 60), play(control, cut, 60));
+                Assert(whole.Distinct().Count() >= 4, "test should pick every option");
+            }
         }
 
         private static void TestSocialMemory()
@@ -784,6 +856,54 @@ namespace GameKit.Tests.DotNet
             Assert(logA.Select(e => e.ToString()).SequenceEqual(joined), "saved and loaded run differs from the unbroken run");
             AssertEq("final state", loaded.Snapshot(), a.Snapshot());
             Assert(a.Errors.Count == 0, string.Join("; ", a.Errors));
+        }
+
+        private static void TestNpcChainLimit()
+        {
+            const int count = 5;
+            const string rule = @"{ ""id"": ""r"", ""trigger"": ""shout"", ""roles"": [""target"", ""witness""],
+                ""appraisal"": ""noise"", ""motive"": ""order"", ""strategies"": [{ ""action"": ""shout"" }] }";
+            string profiles = string.Join(",", Enumerable.Range(0, count)
+                .Select(i => "{ \"id\": \"n" + i + "\", \"goals\": { \"order\": 1 } }"));
+            var library = LoadNpcs("{ \"profiles\": [" + profiles + "], \"rules\": [" + rule + "] }");
+            Func<NpcSim> make = () =>
+            {
+                var s = new NpcSim(library, 1);
+                for (int i = 0; i < count; i++) s.Add("n" + i);
+                return s;
+            };
+            Action<NpcSim> shout = s => s.Raise(new SimEvent
+            {
+                Type = "shout", Actor = "player", Target = "n0", Witnesses = new List<string> { "n1", "n2", "n3", "n4" }
+            });
+
+            // Everyone answers everyone's shouts: without a limit this grows fourfold every tick.
+            var sim = make();
+            var log = Listen(sim);
+            shout(sim);
+            for (int t = 0; t < 8; t++) sim.Step();
+            Func<int> acted = () => log.Count(e => e.Type == NpcEvent.Acted);
+            Assert(acted() == count * sim.MaxActionsPerChain, "one shout caused " + acted() + " actions");
+            Assert(log.Any(e => e.Type == NpcEvent.Held
+                && (string)((Dictionary<string, object>)e.Data["blocked"])["shout"] == "chain limit"), "the limit is reported");
+            Assert(((List<object>)sim.Snapshot()["queue"]).Count == 0, "the chain ends");
+
+            // A new event from the game starts a fresh chain.
+            shout(sim);
+            for (int t = 0; t < 8; t++) sim.Step();
+            Assert(acted() == 2 * count * sim.MaxActionsPerChain, "a new event gets its own limit");
+
+            // The count so far is saved, so loading in the middle of a chain can't extend it.
+            var saved = make();
+            var before = Listen(saved);
+            shout(saved);
+            saved.Step();
+            var loaded = make();
+            loaded.Restore((Dictionary<string, object>)StoryJson.Parse(StoryJson.Stringify(saved.Snapshot())));
+            var after = Listen(loaded);
+            for (int t = 0; t < 7; t++) loaded.Step();
+            Assert(before.Concat(after).Count(e => e.Type == NpcEvent.Acted) == count * loaded.MaxActionsPerChain,
+                "the limit survives a save");
         }
 
         private static void TestNpcScenarios(string npcs, string scenarios)

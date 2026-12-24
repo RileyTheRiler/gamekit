@@ -21,6 +21,8 @@ namespace GameKit.Core
         public Dictionary<string, object> Facts = new Dictionary<string, object>();
         /// <summary>True things no NPC can perceive. They never reach an NPC's rules.</summary>
         public Dictionary<string, object> HiddenFacts = new Dictionary<string, object>();
+        /// <summary>Which original event this one follows from.</summary>
+        internal long Chain;
 
         /// <summary>"target", "witness", "told", or "" when this character can't know of the event.</summary>
         public string RoleOf(string who)
@@ -39,14 +41,18 @@ namespace GameKit.Core
                 { "intensity", Intensity },
                 { "witnesses", new List<object>(Witnesses.ToArray()) },
                 { "told_to", new List<object>(ToldTo.ToArray()) },
-                { "facts", StoryJson.DeepCopy(Facts) }, { "hidden_facts", StoryJson.DeepCopy(HiddenFacts) }
+                { "facts", StoryJson.DeepCopy(Facts) }, { "hidden_facts", StoryJson.DeepCopy(HiddenFacts) },
+                { "chain", Chain }
             };
         }
 
         internal static SimEvent FromData(Dictionary<string, object> data)
         {
+            object chain;
+            data.TryGetValue("chain", out chain); // saves from before chain limits have none
             return new SimEvent
             {
+                Chain = StoryJson.AsLong(chain),
                 Type = (string)data["type"],
                 Actor = (string)data["actor"],
                 Target = (string)data["target"],
@@ -209,8 +215,17 @@ namespace GameKit.Core
         /// <summary>The game's own check that an NPC (first) can do an action (second) right now.</summary>
         public Func<string, string, bool> CanAct;
 
+        /// <summary>
+        /// How many visible actions one NPC can take in the chain of reactions that one raised event sets
+        /// off. Without it, NPCs who answer each other never stop, and groups multiply. 0 means no limit.
+        /// </summary>
+        public int MaxActionsPerChain = 3;
+
         private readonly NpcLibrary _library;
         private readonly Mulberry32 _rng;
+        private long _lastChain;
+        // Chain id -> NPC id -> visible actions so far. Holds only chains that can still go on.
+        private Dictionary<string, object> _chains = new Dictionary<string, object>();
         private readonly List<NpcMind> _minds = new List<NpcMind>();
         private List<SimEvent> _queue = new List<SimEvent>();
 
@@ -239,8 +254,11 @@ namespace GameKit.Core
             return _minds.Find(m => m.Profile.Id == id);
         }
 
+        /// <summary>Queues something that happened. It starts a new chain of reactions.</summary>
         public void Raise(SimEvent e)
         {
+            _lastChain += 1;
+            e.Chain = _lastChain;
             _queue.Add(e);
         }
 
@@ -254,6 +272,39 @@ namespace GameKit.Core
             for (int i = 0; i < events.Count; i++)
                 for (int m = 0; m < _minds.Count; m++)
                     React(_minds[m], events[i]);
+            ForgetFinishedChains();
+        }
+
+        private void ForgetFinishedChains()
+        {
+            var live = new Dictionary<string, object>();
+            for (int i = 0; i < _queue.Count; i++)
+            {
+                object actions;
+                string chain = StoryJson.FormatValue(_queue[i].Chain);
+                if (_chains.TryGetValue(chain, out actions)) live[chain] = actions;
+            }
+            _chains = live;
+        }
+
+        private long ChainActions(SimEvent e, string npc)
+        {
+            object actions;
+            object count;
+            return _chains.TryGetValue(StoryJson.FormatValue(e.Chain), out actions)
+                && ((Dictionary<string, object>)actions).TryGetValue(npc, out count) ? StoryJson.AsLong(count) : 0;
+        }
+
+        private void CountChainAction(SimEvent e, string npc)
+        {
+            string chain = StoryJson.FormatValue(e.Chain);
+            object actions;
+            if (!_chains.TryGetValue(chain, out actions))
+            {
+                actions = new Dictionary<string, object>();
+                _chains[chain] = actions;
+            }
+            ((Dictionary<string, object>)actions)[npc] = ChainActions(e, npc) + 1;
         }
 
         public Dictionary<string, object> Snapshot()
@@ -268,7 +319,8 @@ namespace GameKit.Core
             return new Dictionary<string, object>
             {
                 { "tick", (long)Tick }, { "rng", (long)_rng.State }, { "minds", minds },
-                { "relationships", Relationships.Snapshot() }, { "queue", queue }
+                { "relationships", Relationships.Snapshot() }, { "queue", queue },
+                { "last_chain", _lastChain }, { "chains", StoryJson.DeepCopy(_chains) }
             };
         }
 
@@ -282,6 +334,11 @@ namespace GameKit.Core
                 Add((string)mind["profile"]).Restore(mind);
             Relationships.Restore((Dictionary<string, object>)data["relationships"]);
             _queue = ((List<object>)data["queue"]).ConvertAll(o => SimEvent.FromData((Dictionary<string, object>)o));
+            // Saves from before chain limits have neither key.
+            object saved;
+            _lastChain = data.TryGetValue("last_chain", out saved) ? StoryJson.AsLong(saved) : 0;
+            _chains = data.TryGetValue("chains", out saved)
+                ? (Dictionary<string, object>)StoryJson.DeepCopy(saved) : new Dictionary<string, object>();
         }
 
         private void React(NpcMind mind, SimEvent e)
@@ -367,7 +424,7 @@ namespace GameKit.Core
                 for (int s = 0; s < rules[i].Strategies.Count; s++)
                 {
                     var strategy = rules[i].Strategies[s];
-                    string reason = WhyBlocked(mind, strategy);
+                    string reason = WhyBlocked(mind, strategy, e);
                     if (reason != null)
                     {
                         blocked[strategy.Action] = reason;
@@ -404,14 +461,19 @@ namespace GameKit.Core
                 { "options", chances }, { "blocked", blocked }
             });
             if (chosen.Strategy.Visible)
-                Raise(ActionEvent(mind.Profile.Id, chosen.Strategy.Action, e));
+            {
+                CountChainAction(e, mind.Profile.Id);
+                _queue.Add(ActionEvent(mind.Profile.Id, chosen.Strategy.Action, e));
+            }
         }
 
-        private string WhyBlocked(NpcMind mind, NpcStrategy strategy)
+        private string WhyBlocked(NpcMind mind, NpcStrategy strategy, SimEvent e)
         {
             if (mind.Profile.Never.Contains(strategy.Action)) return "never";
             if (mind.Energy < strategy.Energy) return "energy";
             if (CanAct != null && !CanAct(mind.Profile.Id, strategy.Action)) return "not possible";
+            if (strategy.Visible && MaxActionsPerChain > 0 && ChainActions(e, mind.Profile.Id) >= MaxActionsPerChain)
+                return "chain limit";
             return null;
         }
 
@@ -490,7 +552,8 @@ namespace GameKit.Core
         {
             var e = new SimEvent
             {
-                Type = action, Actor = npc, Target = cause.Actor, Audience = cause.Audience, Intensity = cause.Intensity
+                Type = action, Actor = npc, Target = cause.Actor, Audience = cause.Audience, Intensity = cause.Intensity,
+                Chain = cause.Chain
             };
             var present = new List<string>(cause.Witnesses);
             if (cause.Target != "") present.Add(cause.Target);

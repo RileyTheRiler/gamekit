@@ -50,10 +50,15 @@ namespace GameKit.Core
             return value;
         }
 
+        /// <summary>Turns 2.0 into 2, all the way down. Decimals such as 0.5 stay as they are.</summary>
         public static object ToWholeNumbers(object v)
         {
-            if (v is double) return (long)(double)v;
-            if (v is float) return (long)(float)v;
+            if (v is double)
+            {
+                double d = (double)v;
+                return d == Math.Floor(d) && Math.Abs(d) < 9007199254740992.0 ? (long)d : v;
+            }
+            if (v is float) return ToWholeNumbers((double)(float)v);
             if (v is int) return (long)(int)v;
             var list = v as List<object>;
             if (list != null)

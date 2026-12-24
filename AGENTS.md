@@ -33,6 +33,11 @@ first. Common Dream 3D is the reference game: https://github.com/RileyTheRiler/c
   provenance and license (`FILE.asset.json` or `asset_log.csv`) for every external asset.
 - Edit `templates/` only with `sh tests/templates_test.sh` passing: it keeps them game-neutral and
   NOW.md under 60 lines.
+- A line `WalkArea` calls clear must be one an actor can walk: use the same edge rules as `Rect.Contains`.
+- Anything that waits for actors to arrive must also finish, and say so, when one can't get there.
+- Anything where NPCs react to each other needs a limit per original event (`NpcSim.MaxActionsPerChain`).
+- A `Runtime/Core/` class with changing state needs `Snapshot`/`Restore` and a save-midway replay test.
+- Never drop decimals or write to the wrong type silently: keep the value or add to `Errors`.
 - Record durable role-specific lessons in `notes/claude.md`, `notes/chatgpt.md`, or
   `notes/integrator.md` so each builder stops re-learning project quirks.
 - Check every step with seeded replays for story logic, real Unity EditMode/PlayMode checks, and a

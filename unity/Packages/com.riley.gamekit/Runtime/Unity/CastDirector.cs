@@ -27,6 +27,10 @@ namespace GameKit.Unity
             [NonSerialized] public bool Summoned;
             [NonSerialized] public bool Seated;
             [NonSerialized] public Vector3 TargetSeat;
+            /// <summary>True when the last summon found no way to this member's seat.</summary>
+            [NonSerialized] public bool Unreachable;
+            /// <summary>Open floor to step onto first, when starting on furniture.</summary>
+            [NonSerialized] internal Vector3? StepOff;
         }
 
         public WalkArea WalkArea;
@@ -38,13 +42,20 @@ namespace GameKit.Unity
         public float AwarenessTurnRate = 6.0f;
         public float CheckInRadius = 1.6f;
 
+        [Header("Summon")]
+        [Tooltip("How far a seat inside an obstacle, such as a chair, can be from open floor.")]
+        public float SeatReach = 1.0f;
+
         public List<Member> Members = new List<Member>();
 
         public bool IsSummonActive { get; private set; }
         public bool AllSeated { get; private set; }
 
         public event Action<string, string> CheckInOccurred;
+        /// <summary>Every summoned member who can reach a seat is in it. See SeatUnreachable for the others.</summary>
         public event Action AllMembersSeated;
+        /// <summary>A summoned member has no way to their seat and stays where they are.</summary>
+        public event Action<string> SeatUnreachable;
 
         private Vector3 _summonFocus;
 
@@ -64,7 +75,8 @@ namespace GameKit.Unity
 
         /// <summary>
         /// Summons all registered cast members to walk to their assigned (or overridden) seats
-        /// and turn toward focusPoint. Fires AllMembersSeated once every summoned member arrives.
+        /// and turn toward focusPoint. Fires AllMembersSeated once every member who can
+        /// get there arrives, and SeatUnreachable for each member who can't, who stays put.
         /// </summary>
         public void SummonAll(Vector3 focusPoint, IReadOnlyDictionary<string, Vector3> seatOverrides = null, bool sitOnArrive = true)
         {
@@ -73,6 +85,7 @@ namespace GameKit.Unity
             AllSeated = false;
 
             int summonedCount = 0;
+            var unreachable = new List<string>();
             for (int i = 0; i < Members.Count; i++)
             {
                 Member m = Members[i];
@@ -84,23 +97,45 @@ namespace GameKit.Unity
 
                 m.TargetSeat = seat;
                 m.SitOnArrive = sitOnArrive;
-                m.Summoned = true;
                 m.Seated = false;
-                m.Path.Clear();
+                m.Unreachable = !PlanToSeat(m);
+                m.Summoned = !m.Unreachable;
+                if (m.Unreachable)
+                {
+                    m.Path.Clear();
+                    m.StepOff = null;
+                    unreachable.Add(m.Id);
+                    continue;
+                }
                 if (m.Rig != null) m.Rig.ClearPose();
-
-                bool planned = WalkArea != null && WalkArea.PlanPath(m.Actor.position, seat, m.Path);
-                if (!planned)
-                    m.Path.Add(new Vector3(seat.x, m.Actor.position.y, seat.z));
-
                 summonedCount++;
             }
+
+            for (int i = 0; i < unreachable.Count; i++)
+                SeatUnreachable?.Invoke(unreachable[i]);
 
             if (summonedCount == 0)
             {
                 AllSeated = true;
                 AllMembersSeated?.Invoke();
             }
+        }
+
+        private bool PlanToSeat(Member m)
+        {
+            m.Path.Clear();
+            m.StepOff = null;
+            Vector3 from = m.Actor.position;
+            Vector3 seat = new Vector3(m.TargetSeat.x, from.y, m.TargetSeat.z);
+            if (WalkArea == null) return true;
+
+            if (!WalkArea.Clear(from))
+            {
+                if (!WalkArea.TryFindOpenNear(from, SeatReach, null, out from)) return false;
+                m.StepOff = from;
+            }
+            if (!WalkArea.Clear(seat) && !WalkArea.TryFindOpenNear(seat, SeatReach, from, out seat)) return false;
+            return WalkArea.PlanPath(from, seat, m.Path);
         }
 
         public void DismissSummon()
@@ -113,6 +148,8 @@ namespace GameKit.Unity
                 if (m == null) continue;
                 m.Summoned = false;
                 m.Seated = false;
+                m.Unreachable = false;
+                m.StepOff = null;
                 m.Path.Clear();
                 if (m.Rig != null) m.Rig.ClearPose();
             }
@@ -197,18 +234,29 @@ namespace GameKit.Unity
 
         private bool MoveMember(Member m, float dt)
         {
-            if (WalkArea != null)
-                return WalkArea.MoveActorAlongPath(m.Actor, m.Path, dt);
+            if (m.StepOff.HasValue)
+            {
+                if (!MoveStraight(m, m.StepOff.Value, dt)) m.StepOff = null;
+                return true;
+            }
+            if (m.Path.Count > 0)
+            {
+                WalkArea.MoveActorAlongPath(m.Actor, m.Path, dt);
+                return true;
+            }
+            // The last step onto the seat ignores obstacles, because the seat may be one.
+            return MoveStraight(m, m.TargetSeat, dt);
+        }
 
-            if (m.Path.Count == 0) return false;
-            Vector3 target = m.Path[0];
+        /// <summary>Returns true while still moving, false on arrival.</summary>
+        private bool MoveStraight(Member m, Vector3 target, float dt)
+        {
             Vector3 delta = new Vector3(target.x - m.Actor.position.x, 0f, target.z - m.Actor.position.z);
             float dist = delta.magnitude;
             if (dist <= 0.06f)
             {
                 m.Actor.position = new Vector3(target.x, m.Actor.position.y, target.z);
-                m.Path.RemoveAt(0);
-                return m.Path.Count > 0;
+                return false;
             }
             Vector3 dir = delta / dist;
             TurnToward(m.Actor, target, AwarenessTurnRate, dt);
