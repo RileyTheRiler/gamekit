@@ -3,6 +3,18 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-29 UTC): save contract
+
+- `SaveSlot` says what a load found (`Status`: Empty, Good, Recovered, Unreadable, TooNew), including a
+  lost second file. `Save(body, overwrite)` returns a `SaveResult`; `SaveText` still returns true or false.
+- **Behavior change:** saving is refused, unless the game passes `overwrite`, when no file can be read,
+  the newest save is from a newer game version, or another `SaveSlot` saved since this one loaded. A
+  locked file always refuses. Games should ask the player, as `StarterController` does.
+- Set `SaveSlot.Check = runner.CheckSave` so a save with a right checksum but broken contents falls back
+  to the previous one. Without `Check`, only checksums are looked at.
+- `SocialMemory`, `ActivityPicker` and `NpcSim` `Restore` throw `FormatException` on missing or wrong
+  top-level parts and leave the running game unchanged. Existing save files load as before.
+
 ## Unreleased (2026-12-24 UTC): audit fixes
 
 - `WalkArea.ClearLine` no longer passes through the exact corners or along the blocked edges of an

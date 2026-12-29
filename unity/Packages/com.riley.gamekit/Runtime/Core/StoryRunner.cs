@@ -1022,37 +1022,63 @@ namespace GameKit.Core
             return StoryJson.Stringify(envelope, true);
         }
 
-        public Dictionary<string, object> FromSave(string text)
+        /// <summary>
+        /// Whether FromSave can read this text, without loading it or adding to Errors. Give it to
+        /// SaveSlot.Check so a broken save falls back to the previous one and a newer game's save is kept.
+        /// </summary>
+        public SaveCheck CheckSave(string text)
+        {
+            Dictionary<string, object> envelope;
+            string problem;
+            return ReadSave(text, out envelope, out problem);
+        }
+
+        private SaveCheck ReadSave(string text, out Dictionary<string, object> d, out string problem)
         {
             object parsed;
             string err;
-            if (!StoryJson.TryParse(text, out parsed, out err))
-            {
-                Fail("not a save for " + StoryName);
-                return null;
-            }
-            var d = parsed as Dictionary<string, object>;
+            d = StoryJson.TryParse(text, out parsed, out err) ? parsed as Dictionary<string, object> : null;
+            problem = "not a save for " + StoryName;
             object fmtObj, storyObj;
-            if (d == null || !d.TryGetValue("gamekit_save", out fmtObj) || StoryJson.AsLong(fmtObj, -1) != SaveFormat ||
+            if (d == null || !d.TryGetValue("gamekit_save", out fmtObj) ||
                 !d.TryGetValue("story", out storyObj) || !(storyObj is string) || (string)storyObj != StoryName)
+                return SaveCheck.Broken;
+            long format = StoryJson.AsLong(fmtObj, -1);
+            if (format > SaveFormat)
             {
-                Fail("not a save for " + StoryName);
-                return null;
+                problem = "save format " + format + " is newer than this game (" + SaveFormat + ")";
+                return SaveCheck.TooNew;
             }
-            object verObj;
-            int version = (int)StoryJson.AsLong(d.TryGetValue("version", out verObj) ? verObj : (object)0L);
+            if (format != SaveFormat) return SaveCheck.Broken;
+            int version = VersionOf(d);
             if (version > SaveVersion)
             {
-                Fail("save version " + version + " is newer than this game (" + SaveVersion + ")");
-                return null;
+                problem = "save version " + version + " is newer than this game (" + SaveVersion + ")";
+                return SaveCheck.TooNew;
             }
-            object stateObj;
-            var state = d.TryGetValue("state", out stateObj) ? stateObj as Dictionary<string, object> : null;
-            if (state == null)
+            problem = "save has no state";
+            if (GetDict(d, "state") == null) return SaveCheck.Broken;
+            problem = null;
+            return SaveCheck.Ok;
+        }
+
+        private static int VersionOf(Dictionary<string, object> envelope)
+        {
+            object version;
+            return envelope.TryGetValue("version", out version) ? (int)StoryJson.AsLong(version) : 0;
+        }
+
+        public Dictionary<string, object> FromSave(string text)
+        {
+            Dictionary<string, object> d;
+            string problem;
+            if (ReadSave(text, out d, out problem) != SaveCheck.Ok)
             {
-                Fail("save has no state");
+                Fail(problem);
                 return null;
             }
+            int version = VersionOf(d);
+            var state = GetDict(d, "state");
             if (version < SaveVersion)
             {
                 state = Migrate(state, version);

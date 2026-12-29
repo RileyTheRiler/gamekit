@@ -173,10 +173,15 @@ namespace GameKit.Core
 
         public void Restore(Dictionary<string, object> data)
         {
-            Visit = (int)StoryJson.AsLong(data["visit"]);
-            Place = StoryJson.FormatValue(data["place"]);
-            _people = (Dictionary<string, object>)StoryJson.DeepCopy(data["people"]);
-            _ties = (Dictionary<string, object>)StoryJson.DeepCopy(data["ties"]);
+            int visit = (int)StoryJson.AsLong(SaveData.Number(data, "visit"));
+            string place = SaveData.Text(data, "place");
+            var people = SaveData.Map(data, "people");
+            var ties = SaveData.Map(data, "ties");
+
+            Visit = visit;
+            Place = place;
+            _people = (Dictionary<string, object>)StoryJson.DeepCopy(people);
+            _ties = (Dictionary<string, object>)StoryJson.DeepCopy(ties);
         }
 
         private static Dictionary<string, object> GetOrAdd(Dictionary<string, object> root, string key)
