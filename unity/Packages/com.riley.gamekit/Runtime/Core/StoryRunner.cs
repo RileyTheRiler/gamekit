@@ -85,6 +85,35 @@ namespace GameKit.Core
             transcript.Add(line);
         }
 
+        // Reactions wait in State, so a save between two views keeps them.
+        private const string WaitingReactions = "waiting_reactions";
+
+        private int WaitingCount()
+        {
+            var waiting = GetList(State, WaitingReactions);
+            return waiting == null ? 0 : waiting.Count;
+        }
+
+        /// <summary>Queues a line the player should see in the next view, at a place in the queue.</summary>
+        private void AddReaction(int at, string who, string ev, string line)
+        {
+            var waiting = GetList(State, WaitingReactions);
+            if (waiting == null)
+            {
+                waiting = new List<object>();
+                State[WaitingReactions] = waiting;
+            }
+            waiting.Insert(at, new Dictionary<string, object> { { "who", who }, { "event", ev }, { "line", line } });
+        }
+
+        /// <summary>Moves the waiting reactions into this view and makes it the current one.</summary>
+        private void OpenView(Dictionary<string, object> v)
+        {
+            v["reactions"] = GetList(State, WaitingReactions) ?? new List<object>();
+            State.Remove(WaitingReactions);
+            State["view"] = v;
+        }
+
         // ---------- Helpers callable from story expressions ----------
 
         public bool Truthy(object v)
@@ -646,7 +675,7 @@ namespace GameKit.Core
                 for (int i = 0; i < ps.Count; i++)
                     LogLine(StoryJson.FormatValue(ps[i]));
                 LogLine("[ENDING: " + endName + "]");
-                State["view"] = v;
+                OpenView(v);
                 return v;
             }
 
@@ -670,7 +699,7 @@ namespace GameKit.Core
             {
                 OnViewKind(n, v);
             }
-            State["view"] = v;
+            OpenView(v);
             return v;
         }
 
@@ -696,7 +725,11 @@ namespace GameKit.Core
             {
                 var rep = Paras(replyObj, it);
                 for (int r = 0; r < rep.Count; r++)
-                    LogLine(StoryJson.FormatValue(rep[r]));
+                {
+                    string line = StoryJson.FormatValue(rep[r]);
+                    LogLine(line);
+                    AddReaction(WaitingCount(), "", "reply", line);
+                }
             }
             string nextId = StoryJson.FormatValue(Value(item["next"], it));
             return Enter(nextId);
@@ -820,6 +853,8 @@ namespace GameKit.Core
                         if (rule == null) continue;
                         if (!rule.ContainsKey("if") || Truthy(Ev(StoryJson.FormatValue(rule["if"]), id)))
                         {
+                            // This rule's effects can make others react. On screen its own lines come first.
+                            int at = WaitingCount();
                             object fxObj;
                             if (rule.TryGetValue("fx", out fxObj))
                                 RunFx(fxObj, id);
@@ -828,7 +863,11 @@ namespace GameKit.Core
                             {
                                 var lines = Paras(sayObj, id);
                                 for (int l = 0; l < lines.Count; l++)
-                                    LogLine(StoryJson.FormatValue(lines[l]));
+                                {
+                                    string line = StoryJson.FormatValue(lines[l]);
+                                    LogLine(line);
+                                    AddReaction(at + l, id, evName, line);
+                                }
                             }
                             break;
                         }

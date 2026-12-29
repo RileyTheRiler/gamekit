@@ -59,6 +59,11 @@ character (default: whole cast, file order), the first rule whose `if` holds, wi
 `"self"` as who means `it`. Read it in expressions with `knows(who, fact)`, `belief(who, fact)` (may be
 wrong), `feels(who, other)`, `recalls(who, tag)`, `owes(who, task)`, `state_of(who, key)`.
 
+Each `say` line, and each line of a choice's `reply`, goes to the transcript and to the next view's
+`reactions`: a list of `{"who", "event", "line"}` in cause-then-effect order (a reply has an empty `who`
+and the event `reply`). Show them before the view's `paras`. A view saved by an older version has no
+`reactions` key.
+
 Pattern: the player's request is an event (`notice asked_for_oil`), the character's rules decide and
 `set` an answer, and the next node reads `state_of`. A time step (`notice dusk` in a node's `enter`)
 lets everyone act on their own goals. Rules are authored and ordered, not scored: no trait numbers

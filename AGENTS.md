@@ -37,6 +37,7 @@ first. Common Dream 3D is the reference game: https://github.com/RileyTheRiler/c
 - Anything that waits for actors to arrive must also finish, and say so, when one can't get there.
 - Anything where NPCs react to each other needs a limit per original event (`NpcSim.MaxActionsPerChain`).
 - A `Runtime/Core/` class with changing state needs `Snapshot`/`Restore` and a save-midway replay test.
+- A line written for the player must reach the view: logging it to the transcript doesn't show it.
 - Never drop decimals or write to the wrong type silently: keep the value or add to `Errors`.
 - Record durable role-specific lessons in `notes/claude.md`, `notes/chatgpt.md`, or
   `notes/integrator.md` so each builder stops re-learning project quirks.

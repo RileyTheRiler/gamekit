@@ -3,6 +3,13 @@
 Versions are in `VERSION`. "Experimental" parts may change format between minor versions; everything
 else keeps working story files, saves and scenes across minor versions.
 
+## Unreleased (2026-12-29 UTC): visible reactions
+
+- Every `StoryRunner` view has `reactions`: the cast's `say` lines and a choice's `reply`, which until
+  now went only to the transcript. Transcripts are unchanged. `DialogueBox` doesn't draw them yet.
+- `tests/cast_scene.json` has a night beat before each ending, where the player can own up or keep quiet.
+- 1 new core suite.
+
 ## Unreleased (2026-12-24 UTC): audit fixes
 
 - `WalkArea.ClearLine` no longer passes through the exact corners or along the blocked edges of an
