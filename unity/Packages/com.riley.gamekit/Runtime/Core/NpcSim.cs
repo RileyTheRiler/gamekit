@@ -185,13 +185,14 @@ namespace GameKit.Core
 
         internal void Restore(Dictionary<string, object> data)
         {
-            Stress = StoryJson.AsDouble(data["stress"]);
-            Energy = StoryJson.AsDouble(data["energy"]);
-            CurrentGoal = (string)data["goal"];
-            Memory = (Dictionary<string, object>)StoryJson.DeepCopy(data["memory"]);
+            Stress = StoryJson.AsDouble(SaveData.Number(data, "stress"));
+            Energy = StoryJson.AsDouble(SaveData.Number(data, "energy"));
+            CurrentGoal = SaveData.Text(data, "goal");
+            Memory = (Dictionary<string, object>)StoryJson.DeepCopy(SaveData.Map(data, "memory"));
+            var emotions = SaveData.Map(data, "emotions");
             Emotions = new Dictionary<string, double>();
-            foreach (var kv in (Dictionary<string, object>)data["emotions"])
-                Emotions[kv.Key] = StoryJson.AsDouble(kv.Value);
+            foreach (var name in emotions.Keys)
+                Emotions[name] = StoryJson.AsDouble(SaveData.Number(emotions, name));
         }
 
         private static double Clamp(double value, double max)
@@ -226,7 +227,7 @@ namespace GameKit.Core
         private long _lastChain;
         // Chain id -> NPC id -> visible actions so far. Holds only chains that can still go on.
         private Dictionary<string, object> _chains = new Dictionary<string, object>();
-        private readonly List<NpcMind> _minds = new List<NpcMind>();
+        private List<NpcMind> _minds = new List<NpcMind>();
         private List<SimEvent> _queue = new List<SimEvent>();
 
         public NpcSim(NpcLibrary library, long seed)
@@ -239,13 +240,18 @@ namespace GameKit.Core
 
         public NpcMind Add(string profileId)
         {
+            return AddTo(_minds, profileId);
+        }
+
+        private NpcMind AddTo(List<NpcMind> minds, string profileId)
+        {
             NpcProfile profile;
             if (!_library.Profiles.TryGetValue(profileId, out profile))
                 throw new ArgumentException("unknown profile '" + profileId + "'");
-            if (Mind(profileId) != null)
+            if (minds.Exists(m => m.Profile.Id == profileId))
                 throw new ArgumentException("'" + profileId + "' is already in the simulation");
             var mind = new NpcMind(profile);
-            _minds.Add(mind);
+            minds.Add(mind);
             return mind;
         }
 
@@ -324,21 +330,31 @@ namespace GameKit.Core
             };
         }
 
-        /// <summary>Loads a snapshot, replacing every NPC in the simulation.</summary>
+        /// <summary>
+        /// Loads a snapshot, replacing every NPC in the simulation. Throws and changes nothing when the
+        /// snapshot is damaged or names a profile the library no longer has.
+        /// </summary>
         public void Restore(Dictionary<string, object> data)
         {
-            Tick = (int)StoryJson.AsLong(data["tick"]);
-            _rng.State = (uint)StoryJson.AsLong(data["rng"]);
-            _minds.Clear();
-            foreach (Dictionary<string, object> mind in (List<object>)data["minds"])
-                Add((string)mind["profile"]).Restore(mind);
-            Relationships.Restore((Dictionary<string, object>)data["relationships"]);
-            _queue = ((List<object>)data["queue"]).ConvertAll(o => SimEvent.FromData((Dictionary<string, object>)o));
+            int tick = (int)StoryJson.AsLong(SaveData.Number(data, "tick"));
+            uint rng = (uint)StoryJson.AsLong(SaveData.Number(data, "rng"));
+            var minds = new List<NpcMind>();
+            foreach (Dictionary<string, object> mind in SaveData.List(data, "minds"))
+                AddTo(minds, SaveData.Text(mind, "profile")).Restore(mind);
+            var relationships = SaveData.Map(data, "relationships");
+            var queue = SaveData.List(data, "queue").ConvertAll(o => SimEvent.FromData((Dictionary<string, object>)o));
             // Saves from before chain limits have neither key.
-            object saved;
-            _lastChain = data.TryGetValue("last_chain", out saved) ? StoryJson.AsLong(saved) : 0;
-            _chains = data.TryGetValue("chains", out saved)
-                ? (Dictionary<string, object>)StoryJson.DeepCopy(saved) : new Dictionary<string, object>();
+            long lastChain = data.ContainsKey("last_chain") ? StoryJson.AsLong(SaveData.Number(data, "last_chain")) : 0;
+            var chains = data.ContainsKey("chains")
+                ? (Dictionary<string, object>)StoryJson.DeepCopy(SaveData.Map(data, "chains")) : new Dictionary<string, object>();
+
+            Tick = tick;
+            _rng.State = rng;
+            _minds = minds;
+            Relationships.Restore(relationships);
+            _queue = queue;
+            _lastChain = lastChain;
+            _chains = chains;
         }
 
         private void React(NpcMind mind, SimEvent e)

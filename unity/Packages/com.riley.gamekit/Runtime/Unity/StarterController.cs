@@ -28,6 +28,7 @@ namespace GameKit.Unity
         private Journal _journal;
         private readonly string[] _moodNames = { "golden_hour", "overcast_rain", "moonlit_night", "warm_interior" };
         private int _moodIndex;
+        private bool _autosaveRefused;
 
         private void Start()
         {
@@ -87,36 +88,47 @@ namespace GameKit.Unity
             Dialogue.ShowView(view, "GameKit Starter");
             if (_runner.Has("metKeeper"))
                 _journal.Put("People", "keeper", "The Keeper", "The keeper recognized you at the door.");
-            SaveToSlot(0); // autosave
+            var autosave = SaveToSlot(0, false);
+            if (_autosaveRefused != (autosave != SaveResult.Saved))
+            {
+                _autosaveRefused = !_autosaveRefused;
+                UpdateHint();
+            }
         }
 
         private SaveSlot SlotFor(int index)
         {
             string dir = Path.Combine(Application.persistentDataPath, "GameKitStarterSaves");
             Directory.CreateDirectory(dir);
-            return new SaveSlot(Path.Combine(dir, "slot_" + index + "."));
+            var slot = new SaveSlot(Path.Combine(dir, "slot_" + index + "."));
+            if (_runner != null) slot.Check = _runner.CheckSave;
+            return slot;
         }
 
         private string DescribeSlot(int index)
         {
-            string text = SlotFor(index).LoadText();
+            var slot = SlotFor(index);
+            string text = slot.LoadText();
+            if (slot.Status == SaveStatus.Unreadable) return "Unreadable save";
+            if (slot.Status == SaveStatus.TooNew) return "Save from a newer version";
             if (string.IsNullOrEmpty(text)) return "";
+            string note = slot.Recovered ? " - recovered, may be older" : "";
             object parsed;
             string err;
-            if (!StoryJson.TryParse(text, out parsed, out err)) return "Saved";
+            if (!StoryJson.TryParse(text, out parsed, out err)) return "Saved" + note;
             var d = parsed as Dictionary<string, object>;
             if (d != null && d.TryGetValue("state", out object stObj) && stObj is Dictionary<string, object> st)
             {
                 string node = st.ContainsKey("node") ? StoryJson.FormatValue(st["node"]) : "?";
                 string hour = st.ContainsKey("hour") ? StoryJson.FormatValue(st["hour"]) : "?";
-                return "Node: " + node + " (hour " + hour + ")";
+                return "Node: " + node + " (hour " + hour + ")" + note;
             }
-            return "Saved";
+            return "Saved" + note;
         }
 
-        private bool SaveToSlot(int index)
+        private SaveResult SaveToSlot(int index, bool overwrite)
         {
-            if (_runner == null) return false;
+            if (_runner == null) return SaveResult.Failed;
             var extra = new Dictionary<string, object>
             {
                 { "journal", _journal.Snapshot() },
@@ -124,19 +136,58 @@ namespace GameKit.Unity
                 { "posX", Actor != null ? (double)Actor.position.x : 0.0 },
                 { "posZ", Actor != null ? (double)Actor.position.z : -3.0 }
             };
-            return SlotFor(index).SaveText(_runner.ToSave(extra));
+            return SlotFor(index).Save(_runner.ToSave(extra), overwrite);
         }
 
         private void OnSaveSlot(int index)
         {
-            bool ok = SaveToSlot(index);
-            if (Pause != null) Pause.Home(ok ? ("Saved to Slot " + index + ".") : "Save failed.");
+            string ask = AskToReplace(index);
+            bool agreed = Pause != null && Pause.StatusMessage == ask;
+            var result = SaveToSlot(index, agreed);
+            if (Pause == null) return;
+            if (!agreed && (result == SaveResult.Unreadable || result == SaveResult.TooNew))
+                Pause.StatusMessage = ask;
+            else
+                Pause.Home(result == SaveResult.Saved ? ("Saved to Slot " + index + ".") : "Save failed.");
+        }
+
+        /// <summary>Pressing the slot again while this is still showing means yes.</summary>
+        private static string AskToReplace(int index)
+        {
+            return (index == 0 ? "The autosave" : "The save in Slot " + index)
+                + " can't be used by this version of the game. Press it again to replace it with your current game.";
+        }
+
+        /// <summary>The autosave has no save button, so its unusable save is replaced from the load page.</summary>
+        private void OnLoadUnusable(int index, SaveStatus status)
+        {
+            if (Pause == null) return;
+            if (index != 0)
+            {
+                Pause.StatusMessage = status == SaveStatus.TooNew
+                    ? "This save is from a newer version." : "This save can't be read.";
+                return;
+            }
+            if (Pause.StatusMessage != AskToReplace(0))
+            {
+                Pause.StatusMessage = AskToReplace(0);
+                return;
+            }
+            _autosaveRefused = SaveToSlot(0, true) != SaveResult.Saved;
+            UpdateHint();
+            Pause.StatusMessage = _autosaveRefused ? "Save failed." : "Autosave replaced with your current game.";
         }
 
         private void OnLoadSlot(int index)
         {
             if (_runner == null) return;
-            string text = SlotFor(index).LoadText();
+            var slot = SlotFor(index);
+            string text = slot.LoadText();
+            if (slot.Status == SaveStatus.Unreadable || slot.Status == SaveStatus.TooNew)
+            {
+                OnLoadUnusable(index, slot.Status);
+                return;
+            }
             if (string.IsNullOrEmpty(text))
             {
                 if (Pause != null) Pause.StatusMessage = "Slot is empty.";
@@ -213,7 +264,7 @@ namespace GameKit.Unity
         {
             if (Dialogue == null) return;
             string maskState = (WalkArea != null && WalkArea.ShowDebugOverlay) ? "ON" : "off";
-            Dialogue.SetStatusHint(
+            Dialogue.SetStatusHint((_autosaveRefused ? "Autosave is off: open Esc > Load Game > Autosave | " : "") +
                 "WASD/Click walk | 1-9 Choose | M Mood: " + _moodNames[_moodIndex] + " | G Walkmask: " + maskState + " | Esc Pause");
         }
 

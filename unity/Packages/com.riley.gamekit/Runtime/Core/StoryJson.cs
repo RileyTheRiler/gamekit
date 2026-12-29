@@ -492,4 +492,45 @@ namespace GameKit.Core
             }
         }
     }
+
+    /// <summary>
+    /// Reads required parts of a snapshot. Restore methods read everything through this before they change
+    /// anything, so a damaged save throws and leaves the running game as it was.
+    /// </summary>
+    internal static class SaveData
+    {
+        public static Dictionary<string, object> Map(Dictionary<string, object> data, string key)
+        {
+            return Need(data, key) as Dictionary<string, object> ?? Bad<Dictionary<string, object>>(key);
+        }
+
+        public static List<object> List(Dictionary<string, object> data, string key)
+        {
+            return Need(data, key) as List<object> ?? Bad<List<object>>(key);
+        }
+
+        public static string Text(Dictionary<string, object> data, string key)
+        {
+            return Need(data, key) as string ?? Bad<string>(key);
+        }
+
+        public static object Number(Dictionary<string, object> data, string key)
+        {
+            object value = Need(data, key);
+            return StoryJson.IsNumber(value) ? value : Bad<object>(key);
+        }
+
+        private static object Need(Dictionary<string, object> data, string key)
+        {
+            object value;
+            if (data == null || !data.TryGetValue(key, out value))
+                throw new FormatException("save has no '" + key + "'");
+            return value;
+        }
+
+        private static T Bad<T>(string key)
+        {
+            throw new FormatException("save has a bad '" + key + "'");
+        }
+    }
 }

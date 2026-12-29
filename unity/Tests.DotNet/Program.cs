@@ -40,6 +40,9 @@ namespace GameKit.Tests.DotNet
             RunSuite("cast_saves_refs", () => TestCastAndSaves(castScene));
             RunSuite("story_numbers", TestStoryNumbers);
             RunSuite("save_slot", TestSaveSlot);
+            RunSuite("save_slot_recovery", TestSaveSlotRecovery);
+            RunSuite("save_slot_contents", TestSaveSlotContents);
+            RunSuite("restore_all_or_nothing", () => TestRestoreAllOrNothing(npcs));
             RunSuite("journal", TestJournal);
             RunSuite("activity_picker", TestActivityPicker);
             RunSuite("activity_picker_saves", TestActivityPickerSaves);
@@ -55,7 +58,7 @@ namespace GameKit.Tests.DotNet
 
             if (_failures == 0)
             {
-                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (17/17)");
+                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (20/20)");
                 return 0;
             }
             Console.Error.WriteLine("FAILED: " + _failures + " suite(s)");
@@ -447,6 +450,229 @@ namespace GameKit.Tests.DotNet
                     if (File.Exists(prefix + i + ".tmp")) File.Delete(prefix + i + ".tmp");
                 }
             }
+        }
+
+        private static void WithSlot(Action<string> body)
+        {
+            string prefix = Path.Combine(Path.GetTempPath(), "gamekit_slot_" + Guid.NewGuid().ToString("N") + ".");
+            try
+            {
+                body(prefix);
+            }
+            finally
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    if (File.Exists(prefix + i)) File.Delete(prefix + i);
+                    if (File.Exists(prefix + i + ".tmp")) File.Delete(prefix + i + ".tmp");
+                }
+            }
+        }
+
+        private static void Fill(string prefix, params string[] bodies)
+        {
+            var s = new SaveSlot(prefix);
+            foreach (string body in bodies) Assert(s.SaveText(body), "test setup: save " + body);
+        }
+
+        private static FileStream Lock(string file)
+        {
+            return new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+
+        // Each case: what loads, whether the problem is reported, and what the next save may replace.
+        private static void TestSaveSlotRecovery()
+        {
+            WithSlot(p =>
+            {
+                Fill(p, "v1");
+                var s = new SaveSlot(p);
+                Assert(s.LoadText() == "v1" && !s.Recovered, "a slot saved once is healthy");
+            });
+            WithSlot(p =>
+            {
+                Fill(p, "v1", "v2", "v3", "v4");
+                File.Delete(p + 1);
+                var s = new SaveSlot(p);
+                Assert(s.LoadText() == "v3" && s.Recovered, "newest missing: not reported");
+                Assert(s.SaveText("v5") && s.LoadText() == "v5" && !s.Recovered, "newest missing: next save");
+            });
+            WithSlot(p =>
+            {
+                Fill(p, "v1", "v2", "v3", "v4");
+                var s = new SaveSlot(p);
+                using (Lock(p + 1))
+                {
+                    Assert(s.LoadText() == "v3" && s.Recovered, "newest locked: load");
+                    Assert(!s.SaveText("v3b"), "newest locked: saved while locked");
+                }
+                Assert(!s.SaveText("v3b"), "newest locked: save replaced a newer save");
+                Assert(s.LoadText() == "v4" && !s.Recovered, "newest locked: newest save lost");
+                Assert(s.SaveText("v5") && s.LoadText() == "v5", "newest locked: loading again allows saving");
+            });
+            WithSlot(p =>
+            {
+                Fill(p, "v1", "v2", "v3", "v4");
+                var s = new SaveSlot(p);
+                using (Lock(p + 0))
+                using (Lock(p + 1))
+                    Assert(s.LoadText() == "" && s.Recovered, "both locked: load");
+                Assert(!s.SaveText("new game") && s.LoadText() == "v4", "both locked: save replaced unseen saves");
+            });
+            WithSlot(p =>
+            {
+                Fill(p, "v1", "v2");
+                File.WriteAllText(p + 0, "junk 0");
+                File.WriteAllText(p + 1, "junk 1");
+                var s = new SaveSlot(p);
+                Assert(s.LoadText() == "" && s.Recovered, "both corrupt: load");
+                Assert(!s.SaveText("new") && !new SaveSlot(p).SaveText("new"), "both corrupt: replaced unasked");
+                Assert(File.ReadAllText(p + 0) == "junk 0" && File.ReadAllText(p + 1) == "junk 1", "both corrupt: files changed");
+            });
+            WithSlot(p =>
+            {
+                Fill(p, "v1", "v2", "v3");
+                var a = new SaveSlot(p);
+                var b = new SaveSlot(p);
+                a.LoadText();
+                b.LoadText();
+                Assert(b.SaveText("b4"), "opened twice: first writer");
+                Assert(!a.SaveText("a4") && b.SaveText("b5") && !a.SaveText("a4"), "opened twice: stale save reported success");
+                Assert(a.LoadText() == "b5" && a.SaveText("a6") && b.LoadText() == "a6", "opened twice: works after loading");
+            });
+        }
+
+        private static string StorySave(int version, string node)
+        {
+            var r = new StoryRunner { StoryName = "slots", SaveVersion = version };
+            r.State["node"] = node;
+            return r.ToSave();
+        }
+
+        private static void TestSaveSlotContents()
+        {
+            var runner = new StoryRunner { StoryName = "slots" };
+            Func<string, SaveSlot> open = p => new SaveSlot(p) { Check = runner.CheckSave };
+            string good = StorySave(1, "good");
+
+            Assert(runner.CheckSave(good) == SaveCheck.Ok, "check: good");
+            Assert(runner.CheckSave(StorySave(2, "x")) == SaveCheck.TooNew, "check: newer game");
+            Assert(runner.CheckSave(good.Replace("\"gamekit_save\": 1", "\"gamekit_save\": 2")) == SaveCheck.TooNew, "check: newer format");
+            Assert(runner.CheckSave("{\"half\":") == SaveCheck.Broken, "check: junk");
+            Assert(runner.CheckSave(good.Replace("\"slots\"", "\"other\"")) == SaveCheck.Broken, "check: other story");
+            Assert(runner.CheckSave(good.Replace("\"state\"", "\"stat\"")) == SaveCheck.Broken, "check: no state");
+            Assert(runner.Errors.Count == 0, "checking a save is not an error");
+
+            // Right checksum, broken contents: the previous save loads and is kept.
+            WithSlot(p =>
+            {
+                Fill(p, good, "{\"half\":");
+                var s = open(p);
+                Assert(s.LoadText() == good && s.Status == SaveStatus.Recovered, "broken contents: previous save not offered");
+                string next = StorySave(1, "next");
+                Assert(s.Save(next) == SaveResult.Saved && File.ReadAllText(p + 0).Contains("good"), "broken contents: replaced the good save");
+                Assert(s.LoadText() == next && s.Status == SaveStatus.Good, "broken contents: next save");
+            });
+
+            // Saves from a newer game stay until the player agrees, then go one at a time.
+            WithSlot(p =>
+            {
+                Fill(p, StorySave(2, "late1"), StorySave(2, "late2"));
+                var s = open(p);
+                Assert(s.LoadText() == "" && s.Status == SaveStatus.TooNew, "newer game: load");
+                for (int i = 0; i < 2; i++)
+                    Assert(s.Save(good) == SaveResult.TooNew && open(p).Save(good) == SaveResult.TooNew, "newer game: replaced unasked");
+                Assert(File.ReadAllText(p + 0).Contains("late1") && File.ReadAllText(p + 1).Contains("late2"), "newer game: files changed");
+                Assert(s.Save(good, true) == SaveResult.Saved && File.ReadAllText(p + 1).Contains("late2"), "newer game: newest kept once agreed");
+                Assert(s.LoadText() == good && s.Status == SaveStatus.Good && s.SaveText(good), "newer game: asked again");
+            });
+            WithSlot(p =>
+            {
+                Fill(p, good, StorySave(2, "late"));
+                var s = open(p);
+                Assert(s.LoadText() == "" && s.Status == SaveStatus.TooNew && !s.SaveText(good), "newer game over an older save");
+            });
+
+            WithSlot(p =>
+            {
+                var s = open(p);
+                Assert(s.LoadText() == "" && s.Status == SaveStatus.Empty && !s.Recovered, "empty slot");
+                Fill(p, good);
+                Assert(s.Save(good) == SaveResult.ChangedOnDisk, "slot filled by someone else");
+                Assert(s.Save(good, true) == SaveResult.Saved && s.Save(good) == SaveResult.Saved, "agreed after a change");
+                File.WriteAllText(p + 0, "junk");
+                File.WriteAllText(p + 1, "junk");
+                Assert(s.Save(good) == SaveResult.Unreadable, "both corrupt: result");
+                s.LoadText();
+                Assert(s.Status == SaveStatus.Unreadable, "both corrupt: status");
+                Assert(s.Save(good, true) == SaveResult.Saved && s.LoadText() == good, "both corrupt: agreed");
+                Assert(s.Save("") == SaveResult.Failed, "empty body");
+                using (Lock(p + 0))
+                    Assert(s.Save(good, true) == SaveResult.Unreadable, "locked: agreeing can't help");
+            });
+        }
+
+        private static void ExpectWholeRestore(string what, Dictionary<string, object> good, Func<Dictionary<string, object>> snapshot,
+            Action<Dictionary<string, object>> restore, params string[] optional)
+        {
+            string before = StoryJson.Stringify(snapshot());
+            foreach (string key in good.Keys)
+            {
+                if (optional.Contains(key)) continue;
+                foreach (bool isNull in new[] { false, true })
+                {
+                    var bad = (Dictionary<string, object>)StoryJson.DeepCopy(good);
+                    if (isNull) bad[key] = null;
+                    else bad.Remove(key);
+                    bool threw = false;
+                    try { restore(bad); }
+                    catch (Exception) { threw = true; }
+                    string how = what + (isNull ? " with null " : " without ") + key;
+                    Assert(threw, how + " was accepted");
+                    Assert(StoryJson.Stringify(snapshot()) == before, how + " was half loaded");
+                }
+            }
+            restore(good);
+            AssertEq(what + " after a good restore", snapshot(), good);
+        }
+
+        private static void TestRestoreAllOrNothing(string npcs)
+        {
+            var m = new SocialMemory();
+            m.Enter("a");
+            m.TryCheckIn("one", "two", "storm");
+            m.Adjust("one", "two", 2);
+            var m2 = new SocialMemory();
+            m2.Enter("b");
+            m2.Enter("c");
+            ExpectWholeRestore("social memory", m.Snapshot(), m2.Snapshot, m2.Restore);
+
+            var options = new List<Dictionary<string, object>> { new Dictionary<string, object> { { "id", "a" }, { "cooldown", 3.0 } } };
+            var a = new ActivityPicker(1);
+            a.Choose("work", options);
+            var a2 = new ActivityPicker(2);
+            a2.Advance(50.0);
+            a2.NotifyEvent("call", 9.0);
+            a2.Choose("rest", options);
+            ExpectWholeRestore("activity picker", a.Snapshot(), a2.Snapshot, a2.Restore);
+
+            var library = LoadNpcs(npcs);
+            var s = new NpcSim(library, 1);
+            s.Add(Mara);
+            s.Add(Foil);
+            Provoke(s, 0, 5);
+            var s2 = new NpcSim(library, 2);
+            s2.Add(Foil);
+            Provoke(s2, 0, 9);
+            var saved = s.Snapshot();
+            string before = StoryJson.Stringify(s2.Snapshot());
+            var gone = (Dictionary<string, object>)StoryJson.DeepCopy(saved);
+            ((Dictionary<string, object>)((List<object>)gone["minds"])[1])["profile"] = "REMOVED";
+            bool threw = false;
+            try { s2.Restore(gone); }
+            catch (Exception) { threw = true; }
+            Assert(threw && StoryJson.Stringify(s2.Snapshot()) == before, "removed profile was half loaded");
+            ExpectWholeRestore("npc sim", saved, s2.Snapshot, s2.Restore, "last_chain", "chains");
         }
 
         private static void TestJournal()

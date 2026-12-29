@@ -12,9 +12,9 @@ namespace GameKit.Core
         public double Now { get; private set; }
         public Dictionary<string, object> Facts { get; set; }
 
-        private readonly Dictionary<string, double> _events = new Dictionary<string, double>();
-        private readonly Dictionary<string, Dictionary<string, double>> _readyAt = new Dictionary<string, Dictionary<string, double>>();
-        private readonly Dictionary<string, string> _last = new Dictionary<string, string>();
+        private Dictionary<string, double> _events = new Dictionary<string, double>();
+        private Dictionary<string, Dictionary<string, double>> _readyAt = new Dictionary<string, Dictionary<string, double>>();
+        private Dictionary<string, string> _last = new Dictionary<string, string>();
 
         public ActivityPicker(long initialSeed = -1)
         {
@@ -169,22 +169,31 @@ namespace GameKit.Core
 
         public void Restore(Dictionary<string, object> data)
         {
-            _rng.State = (uint)StoryJson.AsLong(data["rng"]);
-            Now = StoryJson.AsDouble(data["now"]);
-            _events.Clear();
-            foreach (var kv in (Dictionary<string, object>)data["events"])
-                _events[kv.Key] = StoryJson.AsDouble(kv.Value);
-            _readyAt.Clear();
-            foreach (var channel in (Dictionary<string, object>)data["ready_at"])
-            {
-                var timers = new Dictionary<string, double>();
-                foreach (var kv in (Dictionary<string, object>)channel.Value)
-                    timers[kv.Key] = StoryJson.AsDouble(kv.Value);
-                _readyAt[channel.Key] = timers;
-            }
-            _last.Clear();
-            foreach (var kv in (Dictionary<string, object>)data["last"])
-                _last[kv.Key] = (string)kv.Value;
+            uint rng = (uint)StoryJson.AsLong(SaveData.Number(data, "rng"));
+            double now = StoryJson.AsDouble(SaveData.Number(data, "now"));
+            var events = Times(SaveData.Map(data, "events"));
+            var readyAt = new Dictionary<string, Dictionary<string, double>>();
+            var channels = SaveData.Map(data, "ready_at");
+            foreach (var channel in channels.Keys)
+                readyAt[channel] = Times(SaveData.Map(channels, channel));
+            var last = new Dictionary<string, string>();
+            var lastIds = SaveData.Map(data, "last");
+            foreach (var channel in lastIds.Keys)
+                last[channel] = SaveData.Text(lastIds, channel);
+
+            _rng.State = rng;
+            Now = now;
+            _events = events;
+            _readyAt = readyAt;
+            _last = last;
+        }
+
+        private static Dictionary<string, double> Times(Dictionary<string, object> data)
+        {
+            var times = new Dictionary<string, double>();
+            foreach (var key in data.Keys)
+                times[key] = StoryJson.AsDouble(SaveData.Number(data, key));
+            return times;
         }
     }
 }
