@@ -38,6 +38,7 @@ namespace GameKit.Tests.DotNet
             RunSuite("mulberry32", TestMulberry32);
             RunSuite("story_runner", () => TestStoryRunner(exampleStory));
             RunSuite("cast_saves_refs", () => TestCastAndSaves(castScene));
+            RunSuite("cast_reactions", () => TestCastReactions(castScene));
             RunSuite("story_numbers", TestStoryNumbers);
             RunSuite("save_slot", TestSaveSlot);
             RunSuite("journal", TestJournal);
@@ -55,7 +56,7 @@ namespace GameKit.Tests.DotNet
 
             if (_failures == 0)
             {
-                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (17/17)");
+                Console.WriteLine("ALL GAMEKIT.CORE C# TESTS PASSED (18/18)");
                 return 0;
             }
             Console.Error.WriteLine("FAILED: " + _failures + " suite(s)");
@@ -189,6 +190,110 @@ namespace GameKit.Tests.DotNet
             Assert(r.Errors.Count == 0, "runner errors: " + string.Join("; ", r.Errors));
         }
 
+        /// <summary>Lines in a view's "reactions", checking that each one is well formed.</summary>
+        private static List<string> ReactionLines(Dictionary<string, object> view)
+        {
+            object found;
+            Assert(view.TryGetValue("reactions", out found) && found is List<object>, "view has no reactions list");
+            var lines = new List<string>();
+            foreach (Dictionary<string, object> reaction in (List<object>)found)
+            {
+                Assert(reaction["who"] is string && reaction["event"] is string, "reaction without who or event");
+                lines.Add((string)reaction["line"]);
+            }
+            return lines;
+        }
+
+        private static void TestCastReactions(string scenePath)
+        {
+            Func<StoryRunner> start = () =>
+            {
+                var runner = new StoryRunner { StoryName = "cast" };
+                Assert(runner.LoadStory(scenePath), "failed to load cast_scene.json");
+                runner.State = new Dictionary<string, object>
+                {
+                    { "flags", new Dictionary<string, object> { { "oil", "cellar" } } },
+                    { "transcript", new List<object>() },
+                    { "cast", runner.NewCast() }
+                };
+                return runner;
+            };
+
+            // Every route: a line the log gained is the choice, the ending mark, a paragraph or a reaction.
+            int routes = 0;
+            int shown = 0;
+            var nightScreens = new Dictionary<string, string>();
+            Action<List<int>> explore = null;
+            explore = picks =>
+            {
+                var runner = start();
+                var log = (List<object>)runner.State["transcript"];
+                var view = runner.Enter("morning");
+                bool sawNight = false;
+                for (int i = 0; i <= picks.Count; i++)
+                {
+                    int before = 0;
+                    if (i > 0)
+                    {
+                        before = log.Count;
+                        view = runner.Choose(runner.State, picks[i - 1]);
+                    }
+                    var paras = ((List<object>)view["paras"]).Cast<string>().ToList();
+                    var hidden = log.Skip(before).Cast<string>()
+                        .Where(l => !l.StartsWith("> ") && !l.StartsWith("[ENDING") && !paras.Contains(l))
+                        .OrderBy(l => l, StringComparer.Ordinal).Cast<object>().ToList();
+                    var lines = ReactionLines(view);
+                    AssertEq("reactions at " + view["id"] + " after " + string.Join(",", picks),
+                        lines.OrderBy(l => l, StringComparer.Ordinal).Cast<object>().ToList(), hidden);
+                    if ((string)view["id"] == "night")
+                    {
+                        sawNight = true;
+                        nightScreens[string.Join(",", picks.Take(i))] = string.Join("|", paras);
+                    }
+                    if (i == picks.Count) shown += lines.Count;
+                }
+                Assert(runner.Errors.Count == 0, "reaction errors: " + string.Join("; ", runner.Errors));
+                if ((string)view["kind"] == "ending")
+                {
+                    routes++;
+                    Assert(sawNight, "no night beat before " + view["id"]);
+                    return;
+                }
+                int count = ((List<object>)view["choices"]).Count;
+                for (int c = 0; c < count; c++) explore(new List<int>(picks) { c });
+            };
+            explore(new List<int>());
+            Assert(routes >= 36 && shown > 50, "routes " + routes + ", reactions " + shown);
+
+            // Telling the guard the truth costs him something the player can see.
+            Assert(nightScreens["2,0,1,0"] != nightScreens["2,2,1,0"], "honesty looks the same as silence");
+
+            // Cause comes before effect on screen: the theft, then the cook's answer to it.
+            var theft = start();
+            var dusk = theft.Enter("morning");
+            foreach (int pick in new[] { 2, 1, 0 }) dusk = theft.Choose(theft.State, pick);
+            AssertEq("who reacts at dusk", ((List<object>)dusk["reactions"])
+                .Select(o => ((Dictionary<string, object>)o)["who"]).ToList(), new List<object> { "cook", "guard", "cook", "cook" });
+            theft.Choose(theft.State, 0);
+            AssertEq("confessing clears the player", theft.Choose(theft.State, 0)["id"], "quarrel");
+
+            // A reaction between two views waits for the next one, through a save, and shows once.
+            var waiting = start();
+            waiting.Enter("morning");
+            waiting.RunFx(new List<object> { new List<object> { "cast", "notice", "asked_for_oil", new List<object> { "cook" } } });
+            var loaded = start();
+            Assert(loaded.FromSave(waiting.ToSave()) != null, "load with a waiting reaction");
+            AssertEq("after load", ReactionLines(loaded.Choose(loaded.State, 2)).Count, 1);
+            AssertEq("shown once", ReactionLines(loaded.Choose(loaded.State, 2)).Count, 0);
+
+            // A choice's reply reaches the screen too.
+            var reply = new StoryRunner();
+            Assert(reply.LoadStoryText("{\"nodes\": {\"a\": {\"text\": [], \"choices\": [{\"t\": \"Knock.\", \"reply\": [\"No answer.\"], \"next\": \"b\"}]},"
+                + " \"b\": {\"ending\": true, \"name\": \"B\", \"text\": []}}}"), "load reply story");
+            reply.Enter("a");
+            AssertEq("reply", ReactionLines(reply.Choose(reply.State, 0)).Cast<object>().ToList(), new List<object> { "No answer." });
+        }
+
         private static void TestCastAndSaves(string scenePath)
         {
             Func<StoryRunner> makeRunner = () =>
@@ -278,7 +383,7 @@ namespace GameKit.Tests.DotNet
             for (int s = 0; s < 40; s++) outcomes.Add((string)walk(s)["ending"]);
             Assert(outcomes.Count >= 3, "40 seeds gave too few outcomes: " + outcomes.Count);
 
-            var st = play(new[] { 2, 2, 0, 0 });
+            var st = play(new[] { 2, 2, 0, 0, 1 });
             var cook = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["cook"];
             AssertEq("refused", new List<object>
             {
@@ -287,7 +392,7 @@ namespace GameKit.Tests.DotNet
                 ((Dictionary<string, object>)cook["feels"])["player"]
             }, new List<object> { "no", "ward_lit", -1L });
 
-            st = play(new[] { 0, 2, 0, 0 });
+            st = play(new[] { 0, 2, 0, 0, 1 });
             cook = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["cook"];
             AssertEq("helped", new List<object>
             {
@@ -296,7 +401,7 @@ namespace GameKit.Tests.DotNet
                 cook["owes"]
             }, new List<object> { "yes", "your_lamp", new List<object> { "ward_lamp" } });
 
-            st = play(new[] { 2, 2, 1, 0 });
+            st = play(new[] { 2, 2, 1, 0, 1 });
             var guard = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["guard"];
             AssertEq("guard unaware", new List<object>
             {
@@ -305,12 +410,12 @@ namespace GameKit.Tests.DotNet
                 st["ending"]
             }, new List<object> { false, new List<object>(), "ward_lit" });
 
-            st = play(new[] { 2, 0, 1, 0 });
+            st = play(new[] { 2, 0, 1, 0, 1 });
             guard = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["guard"];
             AssertEq("guard likes cook", new List<object> { guard["memory"], st["ending"] },
                 new List<object> { new List<object> { "left_oil_for_cook" }, "ward_lit" });
 
-            st = play(new[] { 2, 1, 1, 0 });
+            st = play(new[] { 2, 1, 1, 0, 1 });
             guard = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["guard"];
             cook = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["cook"];
             AssertEq("guard turned", new List<object>
@@ -323,7 +428,7 @@ namespace GameKit.Tests.DotNet
             Assert(!((Dictionary<string, object>)cook["knows"]).ContainsKey("cook_hoards"), "cook isolated from cook_hoards");
             AssertEq("cook blames guard", cook["memory"], new List<object> { "guard_took_bread", "blames_guard" });
 
-            st = play(new[] { 2, 1, 0, 0 });
+            st = play(new[] { 2, 1, 0, 0, 1 });
             cook = (Dictionary<string, object>)((Dictionary<string, object>)st["cast"])["cook"];
             var cookMem = (List<object>)cook["memory"];
             Assert(cookMem.Contains("blames_player") && !cookMem.Contains("blames_guard") && (string)st["ending"] == "suspected",

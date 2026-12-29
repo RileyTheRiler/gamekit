@@ -21,6 +21,10 @@
           {"if": "flag('oil') == 'guard'", "fx": [["cast", "remember", "self", "hid_the_oil"]]},
           {"fx": [["cast", "feel", "self", "player", -1], ["cast", "remember", "self", "suspects_player"]],
            "say": ["The guard looks at you a moment too long."]}
+        ],
+        "player_sits": [
+          {"fx": [["cast", "feel", "self", "player", 1], ["cast", "remember", "self", "player_sat"]],
+           "say": ["The guard moves over so the candle reaches you both."]}
         ]
       }
     },
@@ -43,6 +47,8 @@
           {"if": "flag('oil') == 'cellar' and owes(it, 'ward_lamp')",
            "fx": [["flag", "oil", "ward"], ["cast", "settle", "self", "ward_lamp"]],
            "say": ["The cook carries the flask up to the ward and fills its lamp."]},
+          {"if": "flag('oil') == 'player'",
+           "say": ["The cook looks up at the ward window, and then away from you."]},
           {"if": "owes(it, 'ward_lamp')",
            "say": ["The cook searches the cellar shelf twice."]}
         ],
@@ -55,6 +61,20 @@
            "say": ["\"Him again,\" the cook says, looking toward the gate."]},
           {"fx": [["cast", "feel", "self", "player", -2], ["cast", "remember", "self", "blames_player"]],
            "say": ["The cook stares at you."]}
+        ],
+        "player_sits": [
+          {"fx": [["cast", "feel", "self", "player", 1], ["cast", "remember", "self", "player_sat"]],
+           "say": ["The cook trims the wick and makes room for you on the bench."]}
+        ],
+        "player_confesses": [
+          {"if": "flag('oil') == 'player'",
+           "fx": [["cast", "remember", "self", "player_confessed"]],
+           "say": ["\"I gave it to you,\" the cook says. \"I'll carry that one myself.\""]},
+          {"if": "recalls(it, 'blames_guard')",
+           "fx": [["cast", "feel", "self", "player", -1], ["cast", "remember", "self", "player_confessed"]],
+           "say": ["\"Then there are two of you,\" the cook says."]},
+          {"fx": [["cast", "feel", "self", "player", 1], ["cast", "feel", "self", "guard", -2], ["cast", "remember", "self", "player_confessed"], ["cast", "remember", "self", "blames_guard"]],
+           "say": ["\"So it was him,\" the cook says. \"And you told him where to look.\""]}
         ]
       }
     }
@@ -86,11 +106,33 @@
     "dusk": {
       "enter": [["cast", "notice", "dusk"]],
       "text": [{"if": "flag('oil') == 'player'", "t": "You hold the only flask of oil in the house.", "else": "Dusk comes in."}],
+      "choices": [{"t": "Night falls.", "next": "night"}]
+    },
+    "night": {
+      "text": [
+        {"if": "flag('oil') == 'ward'", "t": "The ward window is yellow. Under it the cook sits with her hands open in her lap."},
+        {"if": "recalls('guard', 'left_oil_for_cook')", "t": "At the gate the guard has a stub of candle and nothing else. He knew where the oil was."},
+        {"if": "flag('oil') == 'player'", "t": "The ward window is dark. Someone up there is coughing. Your flask is still half full."},
+        {"if": "flag('oil') == 'guard'", "t": "The gate lamp is bright enough to see the cook by. She is standing at the empty shelf."}
+      ],
       "choices": {"cases": [
-        {"if": "flag('oil') == 'ward'", "choices": [{"t": "Night falls.", "next": "ward_lit"}]},
-        {"if": "flag('oil') == 'player'", "choices": [{"t": "Night falls.", "next": "your_lamp"}]},
-        {"if": "flag('oil') == 'guard' and recalls('cook', 'blames_guard')", "choices": [{"t": "Night falls.", "next": "quarrel"}]},
-        {"choices": [{"t": "Night falls.", "next": "suspected"}]}
+        {"if": "flag('oil') == 'ward'", "choices": [
+          {"t": "Sit with the cook.", "fx": [["cast", "notice", "player_sits", ["cook"]]], "next": "ward_lit"},
+          {"t": "Go to bed.", "next": "ward_lit"},
+          {"if": "recalls('guard', 'left_oil_for_cook')", "t": "Sit with the guard.", "fx": [["cast", "notice", "player_sits", ["guard"]]], "next": "ward_lit"}
+        ]},
+        {"if": "flag('oil') == 'player'", "choices": [
+          {"t": "Tell the cook you kept it for yourself.", "fx": [["cast", "notice", "player_confesses", ["cook"]]], "next": "your_lamp"},
+          {"t": "Say nothing.", "next": "your_lamp"}
+        ]},
+        {"if": "recalls('cook', 'blames_guard')", "choices": [
+          {"t": "Tell the cook you sent him to the cellar.", "fx": [["cast", "notice", "player_confesses", ["cook"]]], "next": "quarrel"},
+          {"t": "Say nothing.", "next": "quarrel"}
+        ]},
+        {"choices": [
+          {"t": "Tell the cook you sent him to the cellar.", "fx": [["cast", "notice", "player_confesses", ["cook"]]], "next": "quarrel"},
+          {"t": "Say nothing.", "next": "suspected"}
+        ]}
       ]}
     },
     "ward_lit": {"ending": true, "name": "The ward is lit", "text": ["The ward's lamp burns all night."]},
